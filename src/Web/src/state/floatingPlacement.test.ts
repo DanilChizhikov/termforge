@@ -63,4 +63,24 @@ describe('floating placement', () => {
       ...oversized, x: 0, y: 160,
     });
   });
+
+  it('keeps the title inside a scrolled viewport when neither dimension fits', () => {
+    const scrolled = { x: 120, y: 180, width: 300, height: 200 };
+    const oversized = { x: 900, y: 800, width: 480, height: 320 };
+    expect(placeFloatingRect({ preferred: oversized, viewport: scrolled, occupied: [], keepTitleVisible: true }))
+      .toEqual({ ...oversized, x: 379, y: 339 });
+    expect(placeFloatingRect({ preferred: oversized, viewport: { ...scrolled, width: 30 }, occupied: [], keepTitleVisible: true }))
+      .toEqual({ ...oversized, x: 120, y: 339 });
+  });
+
+  it('checks above a collision without changing the placement of other windows', () => {
+    const desired = { ...preferred, x: 0, y: 640 };
+    const occupied = [{ x: 0, y: 600, width: 1000, height: 200 }];
+    expect(placeFloatingRect({ preferred: desired, viewport, occupied, keepTitleVisible: true }))
+      .toEqual({ ...desired, y: 440 });
+  });
+
+  it('rejects a drag when the only free placement is outside the viewport', () => {
+    expect(placeFloatingRect({ preferred, viewport, occupied: [viewport], keepTitleVisible: true })).toBeNull();
+  });
 });

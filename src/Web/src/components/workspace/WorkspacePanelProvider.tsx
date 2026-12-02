@@ -1,9 +1,8 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
-import type { DockTarget } from '../../state/dockTarget';
 import type { FloatingRect } from '../../state/floatingGeometry';
 import {
   applyPanelDrop, emptyDockLayout, raiseFloatingPanel, registerDockPanel, resizeDockSplit, returnDockPanel, selectDockTab, unregisterDockPanel,
-  type DockNode, type PanelPlacement,
+  type DockNode, type PanelDrop, type PanelPlacement,
 } from '../../state/workspaceDocking';
 import { getVisibleCanvasRect } from './workspaceDockGeometry';
 
@@ -23,7 +22,7 @@ interface WorkspacePanels {
   detachPanel: (id: string, rect: FloatingRect) => void;
   dockPanel: (id: string, slotId?: string) => void;
   commitFloatingRect: (id: string, rect: FloatingRect) => void;
-  dropPanel: (drop: { panelId: string; mode: PanelPlacement['mode']; rect: FloatingRect; target: DockTarget | null }) => void;
+  dropPanel: (drop: PanelDrop) => void;
   raisePanel: (id: string) => void;
   selectTab: (stackId: string, panelId: string) => void;
   resizeSplit: (id: string, firstSize: number) => void;

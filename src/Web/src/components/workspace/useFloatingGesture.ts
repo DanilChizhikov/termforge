@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { containsPoint, type DockPoint } from '../../state/dockTarget';
 import { adjustFloatingRect, type FloatingDirection, type FloatingRect } from '../../state/floatingGeometry';
-import { getDockPreview, initialDragRect, toCanvasPoint, type DockPreview } from './workspaceDockGeometry';
+import { clampFloatingDrag } from '../../state/floatingPlacement';
+import { getDockPreview, getVisibleCanvasRect, initialDragRect, toCanvasPoint, type DockPreview } from './workspaceDockGeometry';
 import type { useWorkspacePanels } from './WorkspacePanelProvider';
 
 export interface GestureTarget {
@@ -74,8 +75,7 @@ export function useFloatingGesture(canvas: HTMLDivElement | null, panels: Return
       element.setPointerCapture(current.pointerId);
       current.active = true;
     }
-    const position = toCanvasPoint(element, point);
-    const rect = rectAt(current, position);
+    const rect = rectAt(current, element, point);
     current.preview?.(rect, current.direction === 'move');
     if (current.direction !== 'move') return;
     const dock = getDockPreview(element, point, current.panelId);
@@ -91,9 +91,11 @@ export function useFloatingGesture(canvas: HTMLDivElement | null, panels: Return
     setPreview(EMPTY_PREVIEW);
     if (point !== null && canvas !== null) {
       const target = current.direction === 'move' ? getDockPreview(canvas, point, current.panelId)?.target ?? null : null;
-      const position = toCanvasPoint(canvas, point);
-      const rect = rectAt(current, position);
-      dropPanel?.({ panelId: current.panelId, mode: current.strip === undefined ? 'floating' : 'tiled', rect, target });
+      const rect = rectAt(current, canvas, point);
+      dropPanel?.({
+        panelId: current.panelId, mode: current.strip === undefined ? 'floating' : 'tiled', rect, target,
+        keepTitleVisible: current.direction === 'move',
+      });
     }
     if (canvas?.hasPointerCapture(pointerId)) canvas.releasePointerCapture(pointerId);
   }, [canvas, dropPanel]);
@@ -137,7 +139,10 @@ export function useFloatingGesture(canvas: HTMLDivElement | null, panels: Return
   return { start, preview, lostCapture };
 }
 
-function rectAt(gesture: Gesture, point: DockPoint): FloatingRect {
+function rectAt(gesture: Gesture, canvas: HTMLDivElement, pointer: DockPoint): FloatingRect {
+  const point = toCanvasPoint(canvas, pointer);
   const delta = { x: point.x - gesture.startOnCanvas.x, y: point.y - gesture.startOnCanvas.y };
-  return adjustFloatingRect(gesture.rect, gesture.direction, delta);
+  const rect = adjustFloatingRect(gesture.rect, gesture.direction, delta);
+  const viewport = gesture.direction === 'move' ? getVisibleCanvasRect(canvas) : undefined;
+  return viewport === undefined ? rect : clampFloatingDrag(rect, viewport);
 }
