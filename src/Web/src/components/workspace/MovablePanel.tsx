@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import type { WindowPanelResource } from '../../api/workspace';
 import type { IconProps } from '../icons/Icons';
 import { DockLayout } from './DockLayout';
 import { FloatingWindow } from './FloatingWindow';
@@ -12,6 +13,7 @@ interface MovablePanelProps {
   Icon: ComponentType<IconProps>;
   active?: boolean;
   onClose?: () => void;
+  resource?: WindowPanelResource;
   children: ReactNode;
 }
 
@@ -20,7 +22,7 @@ export function MovablePanel(props: MovablePanelProps) {
   return <RegisteredPanel {...props} />;
 }
 
-function RegisteredPanel({ id, slotId = id, title, Icon, active = true, onClose, children }: MovablePanelProps) {
+function RegisteredPanel({ id, slotId = id, title, Icon, active = true, onClose, resource, children }: MovablePanelProps) {
   const panels = useWorkspacePanels();
   const registerPanel = panels?.registerPanel;
   const updateTitle = panels?.updateTitle;
@@ -37,8 +39,13 @@ function RegisteredPanel({ id, slotId = id, title, Icon, active = true, onClose,
     if (target !== null && host.parentNode !== target) target.appendChild(host);
   }, [host]);
 
-  useLayoutEffect(() => registerPanel?.(id, slotId), [registerPanel, id, slotId]);
-  useLayoutEffect(() => { updateTitle?.(id, title); }, [id, title, updateTitle]);
+  const connectionId = resource?.connectionId;
+  const resourceId = resource?.resourceId;
+  useLayoutEffect(() => {
+    const panelResource = connectionId === undefined || resourceId === undefined ? undefined : { connectionId, resourceId };
+    return registerPanel?.({ id, originSlotId: slotId, ...(panelResource === undefined ? {} : { resource: panelResource }) });
+  }, [registerPanel, id, slotId, connectionId, resourceId]);
+  useLayoutEffect(() => { updateTitle?.(id, title); }, [id, title, updateTitle, connectionId, resourceId]);
   useLayoutEffect(() => { attach(tiledTarget ?? null); }, [attach, tiledTarget]);
   useLayoutEffect(() => () => host.remove(), [host]);
 

@@ -20,7 +20,7 @@ import { usePersistentLayout } from './state/workspaceLayout';
 
 const globalShortcuts: readonly GlobalShortcutBinding[] = [];
 
-export function App() {
+export function App({ persistWorkspace = false }: { persistWorkspace?: boolean }) {
   const view = useAppView();
   useConnections();
   const layout = usePersistentLayout('app-layout');
@@ -32,7 +32,7 @@ export function App() {
       <AppHeader />
       <SessionBanner />
       <WorkspaceRestoreNotice />
-      <WorkspacePanelProvider>
+      <WorkspacePanelProvider persistent={persistWorkspace}>
         <WorkspaceCanvas hidden={view !== 'workspace'}>
           <Group orientation="horizontal" id="app-layout" className="group" {...layout}>
             <CollapsibleRegion id="servers" title="Servers" defaultSize="264px" minSize="200px" collapsedLayout="content">

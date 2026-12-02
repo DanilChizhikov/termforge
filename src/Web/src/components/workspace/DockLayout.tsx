@@ -20,7 +20,7 @@ export function DockLayout({ origin, hidden }: { origin: DockOrigin; hidden?: bo
   const tree = panels?.trees.get(origin.slotId) ?? originStack(origin.slotId);
   const native = origin.panelId === undefined ? undefined : panels?.placements.get(origin.panelId);
   const hasNative = native?.mode === 'tiled' && native.slotId === origin.slotId;
-  const visible = visibleTree(tree, hasNative || origin.slotId === WORKSPACE_ROOT);
+  const visible = visibleTree(tree, hasNative || origin.slotId === WORKSPACE_ROOT, panels?.titles);
   if (visible === null) return null;
   return (
     <div className="workspace-dock-layout" hidden={hidden} data-dock-collapsed={region?.collapsed || undefined}>
@@ -29,10 +29,13 @@ export function DockLayout({ origin, hidden }: { origin: DockOrigin; hidden?: bo
   );
 }
 
-function visibleTree(node: DockNode, hasNative: boolean): DockNode | null {
-  if (node.kind === 'stack') return node.tabs.length > 0 || (node.origin && hasNative) ? node : null;
-  const first = visibleTree(node.first, hasNative);
-  const second = visibleTree(node.second, hasNative);
+function visibleTree(node: DockNode, hasNative: boolean, titles?: ReadonlyMap<string, string>): DockNode | null {
+  if (node.kind === 'stack') {
+    const tabs = node.tabs.filter((tab) => titles?.has(tab.panelId));
+    return tabs.length > 0 || (node.origin && hasNative) ? { ...node, tabs } : null;
+  }
+  const first = visibleTree(node.first, hasNative, titles);
+  const second = visibleTree(node.second, hasNative, titles);
   if (first === null) return second;
   if (second === null) return first;
   return { ...node, first, second };

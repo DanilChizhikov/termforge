@@ -31,11 +31,8 @@ const CONNECTING_LABEL = 'Connecting…';
 const UNNAMED_LABEL = 'Terminal';
 const RESTORED_REASON = 'Restored from your last session.';
 
-let tabCounter = 0;
-
 export function createTabKey(): string {
-  tabCounter += 1;
-  return `terminal-${tabCounter}`;
+  return `terminal-${crypto.randomUUID()}`;
 }
 
 export function restoredTerminalTab(key: string, connectionId: string, connectionName: string): TerminalTab {

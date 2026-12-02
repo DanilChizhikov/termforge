@@ -7,6 +7,7 @@ internal sealed record WorkspaceRestoreResponse(WorkspaceState State, IReadOnlyL
     public static WorkspaceRestoreResponse From(WorkspaceRestore restore)
     {
         var warning = restore.Warning is null ? null : new WorkspaceWarningResponse(restore.Warning.Code.ToString(), restore.Warning.Message);
-        return new WorkspaceRestoreResponse(restore.Snapshot.State, restore.Snapshot.Drafts, warning);
+        var state = restore.StateWithWindowSnapshots();
+        return new WorkspaceRestoreResponse(state, restore.Snapshot.Drafts, warning);
     }
 }

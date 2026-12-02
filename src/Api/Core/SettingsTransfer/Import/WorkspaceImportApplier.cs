@@ -6,7 +6,8 @@ public sealed class WorkspaceImportApplier(IWorkspaceStateStore store, Workspace
 {
     public async Task<string?> ApplyAsync(WorkspaceState imported, SettingsImportPlan plan, CancellationToken cancellationToken)
     {
-        var remapped = WorkspaceIdRemapper.Remap(imported, plan);
+        var portableState = imported.WithoutWindowState();
+        var remapped = WorkspaceIdRemapper.Remap(portableState, plan);
         var drafts = await store.LoadDraftsAsync(cancellationToken);
         var withDraftTabs = WorkspaceDraftTabs.IncludeDraftTabs(remapped, drafts);
         var snapshot = new WorkspaceSnapshot(withDraftTabs, drafts);

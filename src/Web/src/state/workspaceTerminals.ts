@@ -1,5 +1,5 @@
 import type { WorkspaceTerminalTab } from '../api/workspace';
-import { createTabKey, restoredTerminalTab, type TerminalTab } from './terminalTabs';
+import { restoredTerminalTab, type TerminalTab } from './terminalTabs';
 
 export interface RestoredTerminals {
   tabs: TerminalTab[];
@@ -34,15 +34,8 @@ function sameSnapshot(left: TerminalTabsSnapshot, right: TerminalTabsSnapshot): 
 }
 
 export function restoreTerminalTabs(tabs: readonly WorkspaceTerminalTab[], activeKey: string | null): void {
-  let restoredActiveKey: string | null = null;
-  const restoredTabs = tabs.map((tab) => {
-    const key = createTabKey();
-    if (tab.key === activeKey) {
-      restoredActiveKey = key;
-    }
-    return restoredTerminalTab(key, tab.connectionId, tab.connectionName);
-  });
-  restored = { tabs: restoredTabs, activeKey: restoredActiveKey };
+  const restoredTabs = tabs.map((tab) => restoredTerminalTab(tab.key, tab.connectionId, tab.connectionName));
+  restored = { tabs: restoredTabs, activeKey: restoredTabs.some((tab) => tab.key === activeKey) ? activeKey : null };
 }
 
 export function getRestoredTerminals(): RestoredTerminals {

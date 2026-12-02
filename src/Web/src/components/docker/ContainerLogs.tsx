@@ -87,7 +87,7 @@ export function ContainerLogs({ connectionId, container, canOpenShell, onOpenShe
   );
 
   return (
-    <MovablePanel id={DOCKER_LOGS_PANEL_ID} title={`Logs · ${container}`} Icon={ListIcon} onClose={onClose}>
+    <MovablePanel id={DOCKER_LOGS_PANEL_ID} title={`Logs · ${container}`} Icon={ListIcon} onClose={onClose} resource={{ connectionId, resourceId: container }}>
       {content}
     </MovablePanel>
   );

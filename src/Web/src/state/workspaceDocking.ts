@@ -1,3 +1,4 @@
+import type { WindowPanel, WindowPanelResource } from '../api/workspace';
 import { WORKSPACE_ROOT, type DockTarget } from './dockTarget';
 import { normalizeFloatingRect, type FloatingRect } from './floatingGeometry';
 import { placeFloatingRect } from './floatingPlacement';
@@ -33,12 +34,13 @@ export type PanelPlacement =
 export interface DockLayout {
   placements: ReadonlyMap<string, PanelPlacement>;
   origins: ReadonlyMap<string, string>;
+  resources: ReadonlyMap<string, WindowPanelResource>;
   trees: ReadonlyMap<string, DockNode>;
   nextId: number;
 }
 
 export function emptyDockLayout(): DockLayout {
-  return { placements: new Map(), origins: new Map(), trees: new Map(), nextId: 0 };
+  return { placements: new Map(), origins: new Map(), resources: new Map(), trees: new Map(), nextId: 0 };
 }
 
 export function originStack(id: string): DockStack {
@@ -90,11 +92,18 @@ function removeDockTab(layout: DockLayout, panelId: string): DockLayout {
   return { ...layout, trees: new Map(layout.trees).set(entry.origin, updated ?? originStack(entry.origin)) };
 }
 
-export function registerDockPanel(layout: DockLayout, id: string, slotId: string): DockLayout {
+export function registerDockPanel(layout: DockLayout, panel: Omit<WindowPanel, 'placement'>): DockLayout {
+  const { id, originSlotId, resource } = panel;
+  const previous = layout.resources.get(id);
+  const sameResource = previous?.connectionId === resource?.connectionId && previous?.resourceId === resource?.resourceId;
+  if (layout.origins.get(id) === originSlotId && sameResource) return layout;
+  const current = layout.origins.has(id) ? unregisterDockPanel(layout, id) : layout;
+  const resources = resource === undefined ? current.resources : new Map(current.resources).set(id, resource);
   return {
-    ...layout,
-    origins: new Map(layout.origins).set(id, slotId),
-    placements: new Map(layout.placements).set(id, { mode: 'tiled', slotId }),
+    ...current,
+    resources,
+    origins: new Map(current.origins).set(id, originSlotId),
+    placements: new Map(current.placements).set(id, { mode: 'tiled', slotId: originSlotId }),
   };
 }
 
@@ -102,6 +111,7 @@ export function unregisterDockPanel(layout: DockLayout, id: string): DockLayout 
   const next = removeDockTab(layout, id);
   const placements = new Map(next.placements);
   const origins = new Map(next.origins);
+  const resources = new Map(next.resources);
   const trees = new Map(next.trees);
   const origin = origins.get(id);
   const owned = origin === undefined ? undefined : trees.get(origin);
@@ -111,7 +121,8 @@ export function unregisterDockPanel(layout: DockLayout, id: string): DockLayout 
     const remaining = updateTree(owned, (stack) => {
       if (!stack.origin) return stack;
       if (stack.tabs.length === 0) return null;
-      return { ...stack, id: `dock-stack-${++nextId}`, origin: false };
+      const selected = stack.selected === id ? stack.tabs[0]!.panelId : stack.selected;
+      return { ...stack, id: `dock-stack-${++nextId}`, origin: false, selected };
     });
     if (remaining !== null) {
       nextId++;
@@ -123,7 +134,8 @@ export function unregisterDockPanel(layout: DockLayout, id: string): DockLayout 
   }
   placements.delete(id);
   origins.delete(id);
-  return { ...next, placements, origins, trees, nextId };
+  resources.delete(id);
+  return { ...next, placements, origins, resources, trees, nextId };
 }
 
 function setPlacement(layout: DockLayout, id: string, placement: PanelPlacement): DockLayout {

@@ -26,7 +26,7 @@ const root = createRoot(container);
 function renderApp(): void {
   root.render(
     <StrictMode>
-      <App />
+      <App persistWorkspace />
     </StrictMode>,
   );
 }
@@ -35,7 +35,7 @@ async function start(): Promise<void> {
   const [, restored] = await Promise.all([loadTerminalFont().catch(() => undefined), restoreWorkspace()]);
   renderApp();
   if (restored) {
-    startWorkspaceAutosave();
+    startWorkspaceAutosave({ periodic: true });
   }
 }
 
