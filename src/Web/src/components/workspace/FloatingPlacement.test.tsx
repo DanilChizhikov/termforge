@@ -115,6 +115,37 @@ describe('floating workspace placement', () => {
     expect(extent().getPropertyValue('--canvas-height')).toBe('1080px');
   });
 
+  it('clamps the preview to the live viewport when scrolling during a drag', () => {
+    const { detach, first, panels, pointer } = pair();
+    detach('first', FIRST);
+    const title = first().querySelector('.floating-window-title')!;
+    const rule = first().querySelector('style')?.sheet?.cssRules[0] as CSSStyleRule;
+    pointer.down(title, 130, 180);
+    pointer.canvas.scrollLeft = 120;
+    pointer.canvas.scrollTop = 180;
+    fireEvent.scroll(pointer.canvas);
+    pointer.move(-100, -100);
+
+    expect(rule.style.getPropertyValue('--window-x')).toBe('120px');
+    expect(rule.style.getPropertyValue('--window-y')).toBe('180px');
+    expect(panels().placements.get('first')).toMatchObject({ rect: FIRST });
+    pointer.up(-100, -100);
+    expect(panels().placements.get('first')).toMatchObject({ rect: { ...FIRST, x: 120, y: 180 } });
+  });
+
+  it('keeps an overflow window in place when dragging it into a full viewport', () => {
+    const { detach, second, panels, pointer } = pair();
+    detach('first', { x: 0, y: 0, width: CANVAS_RECT.width, height: CANVAS_RECT.height });
+    detach('second', SECOND);
+    const previous = panels().placements.get('second');
+
+    pointer.down(second().querySelector('.floating-window-title')!, 330, 890);
+    pointer.move(330, 400);
+    pointer.up(330, 400);
+
+    expect(panels().placements.get('second')).toBe(previous);
+  });
+
   it('raises windows on mouse and keyboard focus without remounting their content', async () => {
     const user = userEvent.setup();
     const { detach, first, second, zIndex } = pair();

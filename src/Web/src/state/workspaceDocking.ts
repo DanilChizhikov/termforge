@@ -203,11 +203,12 @@ export function resizeDockSplit(layout: DockLayout, splitId: string, firstSize: 
   return layout;
 }
 
-interface PanelDrop {
+export interface PanelDrop {
   panelId: string;
   mode: PanelPlacement['mode'];
   rect: FloatingRect;
   target: DockTarget | null;
+  keepTitleVisible?: boolean;
 }
 
 export function applyPanelDrop(layout: DockLayout, drop: PanelDrop, viewport?: FloatingRect): DockLayout {
@@ -220,7 +221,7 @@ export function applyPanelDrop(layout: DockLayout, drop: PanelDrop, viewport?: F
     for (const [id, placement] of layout.placements) {
       if (id !== panelId && placement.mode === 'floating') occupied.push(placement.rect);
     }
-    const rect = placeFloatingRect({ preferred, viewport, occupied });
+    const rect = placeFloatingRect({ preferred, viewport, occupied, keepTitleVisible: drop.keepTitleVisible ?? false });
     return rect === null ? layout : floatPanel(layout, panelId, rect);
   }
 

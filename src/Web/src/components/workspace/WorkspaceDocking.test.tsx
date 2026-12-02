@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { WORKSPACE_ROOT } from '../../state/dockTarget';
 import { getWorkspaceLayout, recordPanelLayout } from '../../state/workspaceLayout';
-import { dockPointer, measure, measureTile } from '../../test/DockingPointer';
+import { CANVAS_RECT, dockPointer, measure, measureTile } from '../../test/DockingPointer';
 import { renderInWorkspace } from '../../test/FloatingTestWorkspace';
 import { FileIcon } from '../icons/Icons';
 import { MovablePanel } from './MovablePanel';
@@ -79,6 +79,17 @@ describe('workspace docking', () => {
     expect(floating()).toContainElement(draft);
     expect(pointer.release).toHaveBeenCalledWith(7);
     expect(pointer.canvas.querySelector('.workspace-dock-overlay')).toBeNull();
+  });
+
+  it('keeps a dragged tab tiled if floating would require overflow', () => {
+    const { pointer, panels, draft } = example();
+    act(() => panels().detachPanel('target', { ...CANVAS_RECT, x: 0, y: 0 }));
+    pointer.down(screen.getByRole('tab', { name: 'Source tab' }), 190, 150);
+    pointer.move(300, 500);
+    pointer.up(300, 500);
+
+    expect(panels().placements.get('source')).toEqual({ mode: 'tiled', slotId: 'source' });
+    expect(draft).toBeVisible();
   });
 
   it('creates a real root split and keeps the original layout and mounted content on collapse', () => {
