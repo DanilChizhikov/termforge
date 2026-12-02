@@ -107,6 +107,15 @@ export function restoreEditorFiles(restored: readonly RestoredEditorFile[], acti
   update({ files, activeKey: hasActive ? activeKey : (files[0]?.key ?? null) });
 }
 
+export function replaceEditorFiles(restored: readonly RestoredEditorFile[], activeKey: string | null): void {
+  const previous = new Map(state.files.map((file) => [file.key, file]));
+  const files = restored.map((file) => {
+    const key = editorFileKey(file.connectionId, file.path);
+    return previous.get(key) ?? { ...file, key, name: fileNameOf(file.path), restored: true };
+  });
+  update({ files, activeKey: files.some((file) => file.key === activeKey) ? activeKey : (files[0]?.key ?? null) });
+}
+
 export function resetEditorFiles(): void {
   update(EMPTY);
 }

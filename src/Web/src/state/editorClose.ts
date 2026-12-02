@@ -2,6 +2,12 @@ import { useSyncExternalStore } from 'react';
 import { clearEditorDraft } from './editorDrafts';
 import { closeEditorFile, getEditorFiles } from './editorFiles';
 
+interface PendingReplacement {
+  keys: readonly string[];
+  decide: (confirmed: boolean) => void;
+}
+
+let pendingReplacement: PendingReplacement | null = null;
 let pendingKey: string | null = null;
 let listeners: Array<() => void> = [];
 
@@ -30,6 +36,7 @@ export function discardAndCloseEditorFile(key: string): void {
 }
 
 export function requestEditorFileClose(key: string): void {
+  if (pendingReplacement !== null) return;
   const file = getEditorFiles().files.find((item) => item.key === key);
   if (file === undefined) {
     return;
@@ -39,6 +46,29 @@ export function requestEditorFileClose(key: string): void {
     return;
   }
   discardAndCloseEditorFile(key);
+}
+
+export function confirmEditorReplacement(keys: readonly string[]): Promise<boolean> {
+  if (pendingReplacement !== null || pendingKey !== null) return Promise.resolve(false);
+  return new Promise((decide) => {
+    pendingReplacement = { keys, decide };
+    listeners.forEach((listener) => listener());
+  });
+}
+
+export function finishEditorReplacement(confirmed: boolean): void {
+  const pending = pendingReplacement;
+  pendingReplacement = null;
+  pending?.decide(confirmed);
+  listeners.forEach((listener) => listener());
+}
+
+function getPendingReplacement() {
+  return pendingReplacement;
+}
+
+export function usePendingEditorReplacement(): readonly string[] | null {
+  return useSyncExternalStore(subscribe, getPendingReplacement, getPendingReplacement)?.keys ?? null;
 }
 
 export function cancelEditorFileClose(): void {

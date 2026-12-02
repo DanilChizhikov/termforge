@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
 import { describeError } from '../../api/connections';
 import { getDockerOverview, type DockerOverview } from '../../api/docker';
+import { setDockerDetail, useDockerDetail, type DockerDetail, type DockerDetailUpdate } from '../../state/dockerDetails';
 import { useConnection } from '../../state/connections';
 import { useSelectedServerId } from '../../state/selectedServer';
 import { EmptyState } from '../EmptyState';
 import { LoadingState } from '../LoadingState';
 import { CheckIcon, RefreshArcIcon } from '../icons/Icons';
 import { useWorkspacePanels } from '../workspace/WorkspacePanelProvider';
-import { DOCKER_LOGS_PANEL_ID } from './ContainerLogs';
-import { DOCKER_SHELL_PANEL_ID } from './ContainerShellPanel';
+import { ContainerLogs, DOCKER_LOGS_PANEL_ID } from './ContainerLogs';
+import { ContainerShellPanel, DOCKER_SHELL_PANEL_ID } from './ContainerShellPanel';
 import { ContainersPanel } from './ContainersPanel';
-import { AVAILABILITY_TITLES, availabilityTone, isProblem, isRunning, type ContainerFilter } from './dockerStatus';
+import { AVAILABILITY_TITLES, availabilityTone, canOpenShell, isProblem, isRunning, type ContainerFilter } from './dockerStatus';
 import { ImagesPanel } from './ImagesPanel';
 
 interface OverviewState {
@@ -28,20 +29,55 @@ const SECTION_TITLES: Record<DockerSection, string> = {
 
 export function DockerWorkspace({ active }: { active: boolean }) {
   const serverId = useSelectedServerId();
-  const [wasActivated, setWasActivated] = useState(active);
-  if (active && !wasActivated) {
-    setWasActivated(true);
-  }
-  if (!wasActivated) {
-    return null;
-  }
-  if (serverId === null) {
-    return <EmptyState message="Select a server to manage Docker containers." />;
-  }
-  return <DockerView key={serverId} serverId={serverId} />;
+  const persist = useWorkspacePanels()?.persistent === true;
+  const saved = useDockerDetail();
+  const [local, setLocal] = useState<DockerDetail | null>(null);
+  const [overview, setOverview] = useState<{ serverId: string; value: DockerOverview } | null>(null);
+  const detail = persist ? saved : local?.connectionId === serverId ? local : null;
+  const setDetail = persist ? setDockerDetail : setLocal;
+  const [wasActivated, setWasActivated] = useState(active || detail !== null);
+  if ((active || detail !== null) && !wasActivated) setWasActivated(true);
+  if (!wasActivated) return null;
+
+  return (
+    <section aria-label="Docker containers" className="view docker-view">
+      {serverId === null
+        ? <EmptyState message="Select a server to manage Docker containers." />
+        : <DockerView key={serverId} serverId={serverId} panel={detail?.connectionId === serverId ? detail : null}
+            setPanel={setDetail} recordOverview={setOverview} />}
+      {detail === null ? null : (
+        <DockerDetailPanel key={JSON.stringify([detail.kind, detail.connectionId, detail.container])} detail={detail}
+          overview={overview?.serverId === detail.connectionId ? overview.value : null} setDetail={setDetail} />
+      )}
+    </section>
+  );
 }
 
-function DockerView({ serverId }: { serverId: string }) {
+interface DockerDetailPanelProps {
+  detail: DockerDetail;
+  overview: DockerOverview | null;
+  setDetail: (next: DockerDetailUpdate) => void;
+}
+
+function DockerDetailPanel({ detail, overview, setDetail }: DockerDetailPanelProps) {
+  const close = () => setDetail(null);
+  if (detail.kind === 'shell') {
+    return <ContainerShellPanel connectionId={detail.connectionId} container={detail.container} restored={detail.restored} onClose={close} />;
+  }
+  const container = overview?.containers.find(({ name }) => name === detail.container);
+  return <ContainerLogs connectionId={detail.connectionId} container={detail.container}
+    canOpenShell={container !== undefined && canOpenShell(container)}
+    onOpenShell={() => setDetail({ ...detail, kind: 'shell', restored: false })} onClose={close} />;
+}
+
+interface DockerViewProps {
+  serverId: string;
+  panel: DockerDetail | null;
+  setPanel: (next: DockerDetailUpdate) => void;
+  recordOverview: (overview: { serverId: string; value: DockerOverview }) => void;
+}
+
+function DockerView({ serverId, panel, setPanel, recordOverview }: DockerViewProps) {
   const placements = useWorkspacePanels()?.placements;
   const detailsFloating = placements?.get(DOCKER_SHELL_PANEL_ID)?.mode === 'floating'
     || placements?.get(DOCKER_LOGS_PANEL_ID)?.mode === 'floating';
@@ -60,6 +96,7 @@ function DockerView({ serverId }: { serverId: string }) {
       .then((overview) => {
         if (active) {
           setState({ overview, error: null, isLoading: false });
+          recordOverview({ serverId, value: overview });
         }
       })
       .catch((failure: unknown) => {
@@ -70,7 +107,7 @@ function DockerView({ serverId }: { serverId: string }) {
     return () => {
       active = false;
     };
-  }, [serverId, reloadKey]);
+  }, [serverId, reloadKey, recordOverview]);
 
   const refresh = useCallback(() => {
     setState((previous) => ({ ...previous, error: null, isLoading: true }));
@@ -82,7 +119,7 @@ function DockerView({ serverId }: { serverId: string }) {
   const isAvailable = overview?.availability.state === 'Available';
 
   return (
-    <section aria-label="Docker containers" className="view docker-view">
+    <>
       <div className="view-header docker-header">
         <h2 className="page-title">
           {SECTION_TITLES[section]}
@@ -146,7 +183,7 @@ function DockerView({ serverId }: { serverId: string }) {
       {overview !== null && !isAvailable ? <UnavailableCallout overview={overview} /> : null}
       {overview !== null && isAvailable && (section === 'containers' || detailsFloating || keepContainers) ? (
         <div className="docker-containers-section" hidden={section !== 'containers'}>
-          <ContainersPanel serverId={serverId} overview={overview} filter={filter} readOnly={readOnly} onChanged={refresh} />
+          <ContainersPanel serverId={serverId} overview={overview} filter={filter} readOnly={readOnly} onChanged={refresh} panel={panel} setPanel={setPanel} />
         </div>
       ) : null}
       {overview !== null && isAvailable && section === 'images' ? (
@@ -159,7 +196,7 @@ function DockerView({ serverId }: { serverId: string }) {
           onPulled={refresh}
         />
       ) : null}
-    </section>
+    </>
   );
 }
 

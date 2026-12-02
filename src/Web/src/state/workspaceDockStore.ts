@@ -47,7 +47,11 @@ export function createDockStore(deferUnregister = false) {
 export const workspaceDockStore = createDockStore(true);
 
 export function captureDockLayout(): WindowLayout {
-  const { placements, origins, resources, trees, nextId } = workspaceDockStore.get();
+  return serializeDockLayout(workspaceDockStore.get());
+}
+
+export function serializeDockLayout(layout: DockLayout): WindowLayout {
+  const { placements, origins, resources, trees, nextId } = layout;
   return {
     placements: [...placements].map(([id, placement]) => {
       const resource = resources.get(id);
@@ -63,6 +67,10 @@ export function restoreDockLayout(saved?: WindowLayout, retainPanel?: (panel: Wi
     workspaceDockStore.replace(emptyDockLayout());
     return;
   }
+  workspaceDockStore.replace(prepareDockLayout(saved, retainPanel));
+}
+
+export function prepareDockLayout(saved: WindowLayout, retainPanel?: (panel: WindowPanel) => boolean): DockLayout {
   const placements = new Map<string, PanelPlacement>();
   const origins = new Map<string, string>();
   const resources = new Map<string, WindowPanelResource>();
@@ -78,5 +86,5 @@ export function restoreDockLayout(saved?: WindowLayout, retainPanel?: (panel: Wi
       if (!retainPanel(panel)) layout = unregisterDockPanel(layout, panel.id);
     }
   }
-  workspaceDockStore.replace(layout);
+  return layout;
 }

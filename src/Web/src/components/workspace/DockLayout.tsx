@@ -1,5 +1,5 @@
-import { useContext, type ReactNode } from 'react';
-import { Group, Panel, Separator } from 'react-resizable-panels';
+import { useContext, useLayoutEffect, useMemo, type ReactNode } from 'react';
+import { Group, Panel, Separator, useGroupRef } from 'react-resizable-panels';
 import { WORKSPACE_ROOT } from '../../state/dockTarget';
 import { originStack, type DockNode, type DockStack } from '../../state/workspaceDocking';
 import { useRegionToggleState } from '../CollapsibleRegion';
@@ -42,20 +42,29 @@ function visibleTree(node: DockNode, hasNative: boolean, titles?: ReadonlyMap<st
 }
 
 function DockTile({ node, origin }: { node: DockNode; origin: DockOrigin }) {
-  const panels = useWorkspacePanels();
   if (node.kind === 'stack') {
     return node.id === WORKSPACE_ROOT ? origin.root : <TileStack stack={node} origin={origin} />;
   }
+  return <SplitTile key={node.id} node={node} origin={origin} />;
+}
 
+function SplitTile({ node, origin }: { node: Extract<DockNode, { kind: 'split' }>; origin: DockOrigin }) {
+  const panels = useWorkspacePanels();
+  const groupRef = useGroupRef();
   const firstId = `${node.id}-first`;
   const secondId = `${node.id}-second`;
   const separator = node.orientation === 'horizontal' ? 'separator-vertical' : 'separator-horizontal';
+  const layout = useMemo(() => ({ [firstId]: node.firstSize, [secondId]: 100 - node.firstSize }), [firstId, secondId, node.firstSize]);
+  useLayoutEffect(() => {
+    const group = groupRef.current;
+    if (group !== null && group.getLayout()[firstId] !== undefined) group.setLayout(layout);
+  }, [firstId, groupRef, layout]);
   return (
     <Group
-      key={node.id}
+      groupRef={groupRef}
       id={node.id}
       orientation={node.orientation}
-      defaultLayout={{ [firstId]: node.firstSize, [secondId]: 100 - node.firstSize }}
+      defaultLayout={layout}
       onLayoutChanged={(layout, meta) => {
         if (meta.isUserInteraction && layout[firstId] !== undefined) panels?.resizeSplit(node.id, layout[firstId]);
       }}

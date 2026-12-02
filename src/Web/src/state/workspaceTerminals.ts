@@ -13,6 +13,8 @@ export interface TerminalTabsSnapshot {
 
 const NOTHING_RESTORED: RestoredTerminals = { tabs: [], activeKey: null };
 
+let replaceMountedTabs: ((next: RestoredTerminals) => void) | null = null;
+
 let restored: RestoredTerminals = NOTHING_RESTORED;
 let snapshot: TerminalTabsSnapshot = { tabs: [], activeKey: null };
 let listeners: Array<() => void> = [];
@@ -36,6 +38,23 @@ function sameSnapshot(left: TerminalTabsSnapshot, right: TerminalTabsSnapshot): 
 export function restoreTerminalTabs(tabs: readonly WorkspaceTerminalTab[], activeKey: string | null): void {
   const restoredTabs = tabs.map((tab) => restoredTerminalTab(tab.key, tab.connectionId, tab.connectionName));
   restored = { tabs: restoredTabs, activeKey: restoredTabs.some((tab) => tab.key === activeKey) ? activeKey : null };
+}
+
+export function registerTerminalReplacement(replace: (next: RestoredTerminals) => void): () => void {
+  replaceMountedTabs = replace;
+  return () => {
+    if (replaceMountedTabs === replace) replaceMountedTabs = null;
+  };
+}
+
+export function replaceTerminalTabs(tabs: readonly WorkspaceTerminalTab[], activeKey: string | null): void {
+  restoreTerminalTabs(tabs, activeKey);
+  const next = restored;
+  if (replaceMountedTabs !== null) {
+    replaceMountedTabs(next);
+    markRestoredTerminalsUsed();
+  }
+  publishTerminalTabs({ tabs, activeKey: next.activeKey ?? tabs[0]?.key ?? null });
 }
 
 export function getRestoredTerminals(): RestoredTerminals {
