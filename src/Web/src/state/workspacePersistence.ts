@@ -12,6 +12,10 @@ import {
   type WorkspaceWarning,
 } from '../api/workspace';
 import { getCommandHistoryOpen, setCommandHistoryOpen, subscribeCommandHistoryOpen } from './commandHistoryVisibility';
+import { ensureConnectionsLoaded, getConnections } from './connections';
+import { prepareWindowLayout } from './prepareWindowLayout';
+import { getWorkspaceFilePanes, restoreWorkspaceFilePanes, subscribeWorkspaceFilePanes } from './workspaceFilePanes';
+import { restoreDockerDetail } from './dockerDetails';
 import { getEditorDrafts, restoreEditorDrafts, subscribeEditorDrafts } from './editorDrafts';
 import { editorFileKey, getEditorFiles, restoreEditorFiles, subscribeEditorFiles } from './editorFiles';
 import { getFilePaths, restoreFilePaths, subscribeFilePaths } from './filePaths';
@@ -77,35 +81,32 @@ export function dismissWorkspaceRestoreWarning(): void {
   setWarning(null);
 }
 
-export function applyWorkspaceRestore(restore: WorkspaceRestore): void {
+export function applyWorkspaceRestore(restore: WorkspaceRestore, known?: ReadonlySet<string>): void {
   const { state, drafts } = restore;
-  selectServer(state.selectedConnectionId);
-  if (state.activeView !== null && isWorkspaceTabId(state.activeView)) {
-    activateWorkspaceTab(state.activeView);
+  const prepared = state.windowLayout === undefined ? undefined : prepareWindowLayout(state.windowLayout, state, known, false);
+  const live = prepared?.layout.workspace ?? state;
+  selectServer(live.selectedConnectionId);
+  if (live.activeView !== null && isWorkspaceTabId(live.activeView)) {
+    activateWorkspaceTab(live.activeView);
   }
-  const remotePaths = new Map(state.remotePaths.map((remote) => [remote.connectionId, remote.path]));
-  restoreFilePaths(state.localPath, remotePaths);
-  restoreWorkspaceLayout(state.panelLayouts, state.collapsedPanels);
-  restoreTerminalTabs(state.terminalTabs, state.activeTerminalKey);
+  const remotePaths = new Map(live.remotePaths.map((remote) => [remote.connectionId, remote.path]));
+  restoreFilePaths(live.localPath, remotePaths);
+  restoreWorkspaceLayout(live.panelLayouts, live.collapsedPanels);
+  restoreTerminalTabs(live.terminalTabs, live.activeTerminalKey);
   restoreEditorDrafts(drafts);
   const draftKeys = new Set(drafts.map((draft) => editorFileKey(draft.connectionId, draft.path)));
-  const editorFiles = state.editorTabs.map((tab) => ({
+  const editorFiles = live.editorTabs.map((tab) => ({
     connectionId: tab.connectionId,
     path: tab.path,
     dirty: draftKeys.has(editorFileKey(tab.connectionId, tab.path)),
   }));
-  const activeEditor = state.activeEditorTab;
+  const activeEditor = live.activeEditorTab;
   const activeEditorKey = activeEditor === null ? null : editorFileKey(activeEditor.connectionId, activeEditor.path);
   restoreEditorFiles(editorFiles, activeEditorKey);
-  const terminalKeys = new Set(state.terminalTabs.map((tab) => tab.key));
-  const editorKeys = new Set(editorFiles.map((file) => editorFileKey(file.connectionId, file.path)));
-  const historyOpen = state.windowLayout?.commandHistoryOpen ?? true;
-  setCommandHistoryOpen(historyOpen);
-  restoreDockLayout(state.windowLayout, ({ id }) => {
-    if (id.startsWith('terminal-')) return terminalKeys.has(id);
-    if (id.includes(':')) return editorKeys.has(id);
-    return id !== 'command-history' || (terminalKeys.size > 0 && historyOpen);
-  });
+  setCommandHistoryOpen(prepared?.layout.commandHistoryOpen ?? true);
+  restoreWorkspaceFilePanes(prepared?.layout.filePanes);
+  restoreDockerDetail(prepared?.layout.placements ?? []);
+  restoreDockLayout(prepared?.layout);
   const { snapshots, activeSnapshotId } = state;
   restoreWindowSnapshots({
     ...(snapshots === undefined ? {} : { snapshots }),
@@ -117,7 +118,12 @@ export function applyWorkspaceRestore(restore: WorkspaceRestore): void {
 export async function restoreWorkspace(client: ApiClient = apiClient): Promise<boolean> {
   try {
     const restore = await getWorkspace(client);
-    applyWorkspaceRestore(restore);
+    const windowLayout = restore.state.windowLayout;
+    const needsConnections = windowLayout?.filePanes !== undefined || windowLayout?.placements.some((panel) => panel.resource !== undefined);
+    const known = needsConnections
+      ? await ensureConnectionsLoaded().then(() => new Set(getConnections().map(({ id }) => id))).catch(() => undefined)
+      : undefined;
+    applyWorkspaceRestore(restore, known);
     return true;
   } catch {
     return false;
@@ -163,7 +169,8 @@ function captureWorkspaceLayoutState(): WorkspaceLayoutState {
 }
 
 function captureLiveWindowLayout(): WindowLayout {
-  return { ...captureDockLayout(), commandHistoryOpen: getCommandHistoryOpen() };
+  const filePanes = getWorkspaceFilePanes();
+  return { ...captureDockLayout(), commandHistoryOpen: getCommandHistoryOpen(), ...(filePanes === undefined ? {} : { filePanes }) };
 }
 
 export function captureWindowLayout(): WindowLayout {
@@ -263,6 +270,7 @@ export function startWorkspaceAutosave(options: WorkspaceAutosaveOptions = {}): 
     workspaceDockStore.subscribe(schedule),
     subscribeWindowSnapshots(schedule),
     subscribeCommandHistoryOpen(schedule),
+    subscribeWorkspaceFilePanes(schedule),
   ];
   window.addEventListener('pagehide', flushOnHide);
   const flushStrict = (): Promise<void> => {

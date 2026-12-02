@@ -881,6 +881,15 @@
   font-weight: 600;
 }
 
+.window-snapshot-warning {
+  position: fixed;
+  right: 12px;
+  bottom: 24px;
+  z-index: 1000;
+  max-width: calc(100vw - 24px);
+  background: var(--surface-raised);
+}
+
 .workspace-restore-notice {
   flex: none;
   margin: 8px 12px 0;

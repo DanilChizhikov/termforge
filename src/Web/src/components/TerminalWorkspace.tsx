@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { closeTerminal, type TerminalSize } from '../api/terminals';
 import { useCommandHistoryOpen } from '../state/commandHistoryVisibility';
 import { useConnectionName } from '../state/connections';
@@ -10,7 +10,7 @@ import {
   terminalTabsReducer,
   type TerminalTab,
 } from '../state/terminalTabs';
-import { getRestoredTerminals, markRestoredTerminalsUsed, publishTerminalTabs } from '../state/workspaceTerminals';
+import { getRestoredTerminals, markRestoredTerminalsUsed, publishTerminalTabs, registerTerminalReplacement } from '../state/workspaceTerminals';
 import { EmptyState } from './EmptyState';
 import { CloseIcon, ListIcon, PlusIcon, RefreshIcon, TerminalIcon } from './icons/Icons';
 import { CommandHistoryPanel } from './CommandHistoryPanel';
@@ -82,6 +82,27 @@ export function TerminalWorkspace() {
   const handles = useRef(new Map<string, TerminalHandle>());
   const visibleTab = tabs.find((tab) => tab.key === visibleKey) ?? null;
   const closingTab = tabs.find((tab) => tab.key === pendingClose) ?? null;
+
+  useLayoutEffect(() => registerTerminalReplacement((incoming) => {
+    const current = new Map(tabs.map((tab) => [tab.key, tab]));
+    const retained = new Set<string>();
+    const next = incoming.tabs.map((tab) => {
+      const existing = current.get(tab.key);
+      if (existing?.connectionId !== tab.connectionId) return tab;
+      retained.add(tab.key);
+      return existing;
+    });
+    for (const tab of tabs) {
+      if (!retained.has(tab.key) && tab.session !== null) {
+        void closeTerminal(tab.session.id).catch(() => undefined);
+      }
+    }
+    setRecordingKeys((keys) => new Set([...keys].filter((key) => retained.has(key))));
+    setSizes((currentSizes) => new Map([...currentSizes].filter(([key]) => retained.has(key))));
+    setPendingClose(null);
+    dispatch({ type: 'replace', tabs: next });
+    setActiveKey(incoming.activeKey);
+  }), [tabs]);
 
   useEffect(() => {
     markRestoredTerminalsUsed();
@@ -298,7 +319,7 @@ export function TerminalWorkspace() {
         </div>
         );
         return (
-          <MovablePanel key={tab.key} id={tab.key} title={tabLabel(tab)} Icon={TerminalIcon} active={selected} onClose={() => requestCloseTab(tab)}>
+          <MovablePanel key={`${tab.key}:${tab.connectionId}`} id={tab.key} title={tabLabel(tab)} Icon={TerminalIcon} active={selected} onClose={() => requestCloseTab(tab)}>
             {content}
           </MovablePanel>
         );

@@ -7,8 +7,12 @@ import { TransferPanel } from './TransferPanel';
 import { ArrowUpIcon } from './icons/Icons';
 import { MovablePanel } from './workspace/MovablePanel';
 
+function defaultMainWorkspaceLayout() {
+  return { 'terminals': 55, 'files': 45 };
+}
+
 export function MainWorkspace() {
-  const mainLayout = usePersistentLayout('main-workspace');
+  const mainLayout = usePersistentLayout('main-workspace', defaultMainWorkspaceLayout);
   return (
     <div className="main-workspace">
       <Group orientation="vertical" id="main-workspace" className="group" {...mainLayout}>

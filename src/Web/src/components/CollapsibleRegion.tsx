@@ -1,6 +1,6 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
 import { Panel, usePanelRef } from 'react-resizable-panels';
-import { isPanelCollapsed, recordPanelCollapsed } from '../state/workspaceLayout';
+import { getWorkspaceLayoutRevision, isPanelCollapsed, recordPanelCollapsed, usePanelCollapsed, useWorkspaceLayoutRevision } from '../state/workspaceLayout';
 import { ChevronDownIcon, ChevronRightIcon } from './icons/Icons';
 
 export interface CollapsibleRegionProps {
@@ -67,17 +67,17 @@ export function CollapsibleRegion({
   children,
 }: CollapsibleRegionProps) {
   const panelRef = usePanelRef();
-  const [collapsed, setCollapsed] = useState(() => isPanelCollapsed(id));
+  const revision = useWorkspaceLayoutRevision();
+  const applied = useRef(-1);
+  const collapsed = usePanelCollapsed(id);
 
   useEffect(() => {
-    if (isPanelCollapsed(id)) {
-      panelRef.current?.collapse();
-    }
-  }, [id, panelRef]);
-
-  useEffect(() => {
-    recordPanelCollapsed(id, collapsed);
-  }, [id, collapsed]);
+    const desired = isPanelCollapsed(id);
+    const panel = panelRef.current;
+    if (desired) panel?.collapse();
+    else if (applied.current >= 0 && panel?.isCollapsed()) panel.expand();
+    applied.current = revision;
+  }, [id, panelRef, revision]);
 
   const toggle = () => {
     const panel = panelRef.current;
@@ -86,13 +86,14 @@ export function CollapsibleRegion({
     } else {
       panel?.collapse();
     }
-    setCollapsed(!collapsed);
+    recordPanelCollapsed(id, !collapsed);
   };
 
   const syncCollapsedState = () => {
     const panel = panelRef.current;
-    if (panel) {
-      setCollapsed(panel.isCollapsed());
+    if (panel && applied.current === getWorkspaceLayoutRevision()) {
+      const next = panel.isCollapsed();
+      recordPanelCollapsed(id, next);
     }
   };
 

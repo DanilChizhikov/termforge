@@ -14,6 +14,7 @@ export interface TerminalTab {
 }
 
 export type TerminalTabsAction =
+  | { type: 'replace'; tabs: TerminalTab[] }
   | { type: 'add'; key: string; connectionId: string }
   | { type: 'opened'; key: string; session: TerminalSession }
   | { type: 'state'; key: string; state: TerminalState; reason: string | null }
@@ -52,6 +53,8 @@ export function restoredTerminalTab(key: string, connectionId: string, connectio
 
 export function terminalTabsReducer(tabs: TerminalTab[], action: TerminalTabsAction): TerminalTab[] {
   switch (action.type) {
+    case 'replace':
+      return action.tabs;
     case 'add':
       return [
         ...tabs,

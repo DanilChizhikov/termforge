@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { openContainerShell } from '../../api/docker';
 import { closeTerminal, type TerminalSession, type TerminalSize, type TerminalState } from '../../api/terminals';
-import { CloseIcon, TerminalIcon } from '../icons/Icons';
+import { RefreshIcon, CloseIcon, TerminalIcon } from '../icons/Icons';
+import { useConnection } from '../../state/connections';
 import { TerminalCloseDialog } from '../TerminalCloseDialog';
 import { TerminalView } from '../TerminalView';
 import { MovablePanel } from '../workspace/MovablePanel';
@@ -13,11 +14,14 @@ export interface ContainerShellPanelProps {
   connectionId: string;
   container: string;
   onClose: () => void;
+  restored?: boolean;
 }
 
-export function ContainerShellPanel({ connectionId, container, onClose }: ContainerShellPanelProps) {
+export function ContainerShellPanel({ connectionId, container, onClose, restored = false }: ContainerShellPanelProps) {
   const floating = usePanelPlacement(DOCKER_SHELL_PANEL_ID)?.mode === 'floating';
-  const [state, setState] = useState<TerminalState>('connecting');
+  const [waiting, setWaiting] = useState(restored);
+  const readOnly = useConnection(connectionId)?.readOnly ?? false;
+  const [state, setState] = useState<TerminalState>(restored ? 'disconnected' : 'connecting');
   const [reason, setReason] = useState<string | null>(null);
   const [closing, setClosing] = useState(false);
   const sessionRef = useRef<string | null>(null);
@@ -71,13 +75,23 @@ export function ContainerShellPanel({ connectionId, container, onClose }: Contai
         </button>}
       </div>
       <div className="docker-shell-body">
-        <TerminalView
-          connectionId={connectionId}
-          active
-          open={open}
-          onOpened={handleOpened}
-          onStateChange={handleStateChange}
-        />
+        {waiting ? (
+          <button type="button" className="btn btn-sm" disabled={readOnly} onClick={() => {
+            setState('connecting');
+            setWaiting(false);
+          }}>
+            <RefreshIcon size={13} />
+            Reconnect
+          </button>
+        ) : (
+          <TerminalView
+            connectionId={connectionId}
+            active
+            open={open}
+            onOpened={handleOpened}
+            onStateChange={handleStateChange}
+          />
+        )}
       </div>
     </section>
   );
