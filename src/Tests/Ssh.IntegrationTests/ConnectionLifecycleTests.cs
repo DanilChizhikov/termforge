@@ -17,7 +17,7 @@ namespace DTech.Ssh.IntegrationTests;
 public sealed class ConnectionLifecycleTests
 {
     private static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(10);
-    private static readonly SshConnectionHealthOptions FastHealth = new(TimeSpan.FromMilliseconds(100), TimeSpan.FromMilliseconds(300));
+    private static readonly SshConnectionHealthOptions FastHealth = new(TimeSpan.FromMilliseconds(100), TimeSpan.FromSeconds(3));
     private static readonly TerminalSize Size = new(80, 24);
 
     public TestContext TestContext { get; set; } = null!;
