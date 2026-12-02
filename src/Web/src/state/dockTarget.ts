@@ -2,6 +2,8 @@ import type { FloatingRect } from './floatingGeometry';
 
 export const WORKSPACE_ROOT = 'workspace-root';
 const SIDES = ['left', 'right', 'top', 'bottom'] as const;
+const ROOT_EDGE_WIDTH = 24;
+const PANE_EDGE_WIDTH = 12;
 export type DockSide = (typeof SIDES)[number];
 export type DockTarget = { kind: 'tab'; slotId: string } | { kind: 'split'; anchorId: string; side: DockSide };
 export type DockPoint = { x: number; y: number };
@@ -41,12 +43,12 @@ function nearestEdge(rect: FloatingRect, pointer: DockPoint, limit: number): Edg
 
 export function resolveDockTarget({ pointer, viewport, slots }: DockGeometry): DockTarget | null {
   if (!containsPoint(viewport, pointer)) return null;
-  const rootEdge = nearestEdge(viewport, pointer, 24);
+  const rootEdge = nearestEdge(viewport, pointer, ROOT_EDGE_WIDTH);
   if (rootEdge !== undefined) return { kind: 'split', anchorId: WORKSPACE_ROOT, side: rootEdge.side };
 
   let paneEdge: (Edge & { id: string }) | undefined;
   for (const slot of slots) {
-    const edge = nearestEdge(slot.rect, pointer, 12);
+    const edge = nearestEdge(slot.rect, pointer, PANE_EDGE_WIDTH);
     if (edge !== undefined && (paneEdge === undefined || edge.distance < paneEdge.distance)) {
       paneEdge = { ...edge, id: slot.id };
     }
@@ -55,6 +57,46 @@ export function resolveDockTarget({ pointer, viewport, slots }: DockGeometry): D
 
   const header = slots.find((slot) => slot.headers.some((rect) => containsPoint(rect, pointer)));
   return header === undefined ? null : { kind: 'tab', slotId: header.id };
+}
+
+function edgeZone(rect: FloatingRect, side: DockSide, limit: number): FloatingRect {
+  const width = Math.min(rect.width, limit);
+  const height = Math.min(rect.height, limit);
+  switch (side) {
+    case 'left': return { ...rect, width };
+    case 'right': return { ...rect, x: rect.x + rect.width - width, width };
+    case 'top': return { ...rect, height };
+    case 'bottom': return { ...rect, y: rect.y + rect.height - height, height };
+  }
+}
+
+export function resolveNearestDockTarget({ pointer, viewport, slots }: DockGeometry): DockTarget | null {
+  let nearest: DockPoint | undefined;
+  let distance = Infinity;
+  const consider = (zone: FloatingRect) => {
+    const left = Math.max(zone.x, viewport.x);
+    const top = Math.max(zone.y, viewport.y);
+    const right = Math.min(zone.x + zone.width, viewport.x + viewport.width);
+    const bottom = Math.min(zone.y + zone.height, viewport.y + viewport.height);
+    if (right <= left || bottom <= top) return;
+
+    const x = Math.max(left, Math.min(right, pointer.x));
+    const y = Math.max(top, Math.min(bottom, pointer.y));
+    const candidate = (x - pointer.x) ** 2 + (y - pointer.y) ** 2;
+    if (candidate < distance) {
+      nearest = { x, y };
+      distance = candidate;
+    }
+  };
+
+  for (const side of SIDES) consider(edgeZone(viewport, side, ROOT_EDGE_WIDTH));
+  for (const slot of slots) {
+    for (const side of SIDES) consider(edgeZone(slot.rect, side, PANE_EDGE_WIDTH));
+  }
+  for (const slot of slots) {
+    for (const header of slot.headers) consider(header);
+  }
+  return nearest === undefined ? null : resolveDockTarget({ pointer: nearest, viewport, slots });
 }
 
 export function dockPreviewRect(target: DockTarget, area: FloatingRect): FloatingRect {

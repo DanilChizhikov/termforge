@@ -1,5 +1,6 @@
 import {
-  dockPreviewRect, resolveDockTarget, WORKSPACE_ROOT, type DockPoint, type DockSlotGeometry, type DockTarget,
+  dockPreviewRect, resolveDockTarget, resolveNearestDockTarget, WORKSPACE_ROOT,
+  type DockPoint, type DockSlotGeometry, type DockTarget,
 } from '../../state/dockTarget';
 import type { FloatingRect } from '../../state/floatingGeometry';
 
@@ -74,6 +75,27 @@ export function getDockPreview(canvas: HTMLDivElement, pointer: DockPoint, dragg
   if (area === undefined) return null;
   const relativeArea = { ...area, ...toCanvasPoint(canvas, area) };
   return { target, rect: dockPreviewRect(target, relativeArea) };
+}
+
+export function getNearestDockTarget(canvas: HTMLDivElement, panel: { id: string; rect: FloatingRect }): DockTarget | null {
+  const viewport = viewportRect(canvas);
+  const { x, y, width, height } = panel.rect;
+  const pointer = {
+    x: x + width / 2 + viewport.x - canvas.scrollLeft,
+    y: y + height / 2 + viewport.y - canvas.scrollTop,
+  };
+  return resolveNearestDockTarget({ pointer, viewport, slots: collectSlots(canvas, panel.id) });
+}
+
+export function getDetachRect(canvas: HTMLElement, tile: HTMLElement): FloatingRect {
+  const place = rectOf(tile);
+  const position = toCanvasPoint(canvas, place);
+  return {
+    x: place.width > 0 ? position.x + 16 : 16,
+    y: place.height > 0 ? position.y + 16 : 16,
+    width: place.width > 0 ? Math.min(640, place.width) : 480,
+    height: place.height > 0 ? Math.min(480, place.height) : 320,
+  };
 }
 
 export function initialDragRect(canvas: HTMLDivElement, element: HTMLElement | undefined, point: DockPoint): FloatingRect {

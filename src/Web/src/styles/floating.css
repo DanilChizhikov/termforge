@@ -5,6 +5,16 @@
   scrollbar-gutter: stable;
 }
 
+.workspace-shortcut-toast {
+  position: fixed;
+  z-index: 10;
+  right: 12px;
+  bottom: 12px;
+  border: 1px solid var(--border-default);
+  box-shadow: var(--shadow-dialog);
+  pointer-events: none;
+}
+
 .workspace-floating-layer {
   position: absolute;
   z-index: 2;

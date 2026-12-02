@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveDockTarget, WORKSPACE_ROOT } from './dockTarget';
+import { resolveDockTarget, resolveNearestDockTarget, WORKSPACE_ROOT } from './dockTarget';
 
 const viewport = { x: 100, y: 50, width: 1000, height: 800 };
 const pane = {
@@ -49,5 +49,24 @@ describe('dock target resolution', () => {
 
   it.each([{ x: 550, y: 400 }, { x: 90, y: 228 }, { x: 280, y: 370 }])('leaves an untargeted point floating', (pointer) => {
     expect(resolveDockTarget({ pointer, viewport, slots: [pane] })).toBeNull();
+  });
+});
+
+describe('nearest dock target resolution', () => {
+  it('projects a window center to a pane edge or tab strip when neither contains it', () => {
+    expect(resolveNearestDockTarget({ pointer: { x: 290, y: 340 }, viewport, slots: [pane] }))
+      .toEqual({ kind: 'split', anchorId: pane.id, side: 'left' });
+    expect(resolveNearestDockTarget({ pointer: { x: 480, y: 192 }, viewport, slots: [pane] }))
+      .toEqual({ kind: 'tab', slotId: pane.id });
+  });
+
+  it('clips offscreen zones and resolves ties by the workspace edge order', () => {
+    const offscreen = { ...pane, rect: { x: 500, y: -400, width: 100, height: 300 }, headers: [] };
+    expect(resolveNearestDockTarget({ pointer: { x: 540, y: -170 }, viewport, slots: [offscreen] }))
+      .toEqual({ kind: 'split', anchorId: WORKSPACE_ROOT, side: 'top' });
+    expect(resolveNearestDockTarget({ pointer: { x: 600, y: 450 }, viewport, slots: [] }))
+      .toEqual({ kind: 'split', anchorId: WORKSPACE_ROOT, side: 'top' });
+    expect(resolveNearestDockTarget({ pointer: { x: 490, y: 300 }, viewport: { ...viewport, width: 0 }, slots: [pane] }))
+      .toBeNull();
   });
 });

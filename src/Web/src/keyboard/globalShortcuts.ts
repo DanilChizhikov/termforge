@@ -45,11 +45,22 @@ function getBrowserReservedShiftCodes(isMac: boolean, userAgent: string): readon
   return ['KeyM'];
 }
 
-export function installGlobalShortcuts(bindings: readonly GlobalShortcutBinding[]): () => void {
+export function getGlobalShortcutAvailability() {
   const isMac = navigator.platform.startsWith('Mac');
   const platformReservedCodes = isMac ? MAC_RESERVED_CODES : CONTROL_RESERVED_CODES;
   const platformReservedShiftCodes = isMac ? MAC_RESERVED_SHIFT_CODES : CONTROL_RESERVED_SHIFT_CODES;
   const browserReservedShiftCodes = getBrowserReservedShiftCodes(isMac, navigator.userAgent);
+  const isAvailable = (code: string, shift: boolean): boolean => shift
+    ? !RESERVED_SHIFT_CODES.has(code) && !platformReservedShiftCodes.has(code) && !browserReservedShiftCodes.includes(code)
+    : !RESERVED_CODES.has(code) && !platformReservedCodes.has(code);
+  return { isMac, isAvailable };
+}
+
+export function installGlobalShortcuts(
+  bindings: readonly GlobalShortcutBinding[],
+  canRun?: (code: string) => boolean,
+): () => void {
+  const { isMac, isAvailable } = getGlobalShortcutAvailability();
 
   function handleKeyDown(event: KeyboardEvent): void {
     const { code, shiftKey, metaKey, ctrlKey } = event;
@@ -58,15 +69,12 @@ export function installGlobalShortcuts(bindings: readonly GlobalShortcutBinding[
       return;
     }
 
-    const reserved = shiftKey
-      ? RESERVED_SHIFT_CODES.has(code) || platformReservedShiftCodes.has(code) || browserReservedShiftCodes.includes(code)
-      : RESERVED_CODES.has(code) || platformReservedCodes.has(code);
-    if (reserved) {
+    if (!isAvailable(code, shiftKey)) {
       return;
     }
 
     const binding = bindings.find((candidate) => candidate.code === code && candidate.shift === shiftKey);
-    if (binding === undefined) {
+    if (binding === undefined || canRun?.(code) === false) {
       return;
     }
 

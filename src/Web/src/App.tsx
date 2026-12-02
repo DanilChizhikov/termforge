@@ -1,6 +1,4 @@
-import { useEffect } from 'react';
 import { Group, Panel, Separator } from 'react-resizable-panels';
-import { installGlobalShortcuts, type GlobalShortcutBinding } from './keyboard/globalShortcuts';
 import { AppHeader } from './components/AppHeader';
 import { CollapsibleRegion } from './components/CollapsibleRegion';
 import { AiApprovalPrompt } from './components/AiApprovalPrompt';
@@ -15,6 +13,7 @@ import { ListIcon } from './components/icons/Icons';
 import { MovablePanel } from './components/workspace/MovablePanel';
 import { WorkspaceCanvas } from './components/workspace/WorkspaceCanvas';
 import { WorkspacePanelProvider } from './components/workspace/WorkspacePanelProvider';
+import { WorkspaceShortcuts } from './components/workspace/WorkspaceShortcuts';
 import { useAppView } from './state/appView';
 import { useConnections } from './state/connections';
 import { usePersistentLayout } from './state/workspaceLayout';
@@ -26,14 +25,10 @@ function defaultAppLayout(width: number) {
   return { servers, main: 100 - servers };
 }
 
-const globalShortcuts: readonly GlobalShortcutBinding[] = [];
-
 export function App({ persistWorkspace = false }: { persistWorkspace?: boolean }) {
   const view = useAppView();
   useConnections();
   const layout = usePersistentLayout('app-layout', defaultAppLayout);
-
-  useEffect(() => installGlobalShortcuts(globalShortcuts), []);
 
   return (
     <div className="app">
@@ -55,6 +50,7 @@ export function App({ persistWorkspace = false }: { persistWorkspace?: boolean }
             </Panel>
           </Group>
         </WorkspaceCanvas>
+        <WorkspaceShortcuts hidden={view !== 'workspace'} />
       </WorkspacePanelProvider>
       {view === 'settings' ? <SettingsView /> : null}
       <HostKeyPrompt />
