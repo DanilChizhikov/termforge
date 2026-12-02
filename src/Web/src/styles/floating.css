@@ -1,4 +1,4 @@
-.workspace-canvas {
+.workspace-canvas[data-anvil-enabled] {
   position: relative;
   overflow: auto;
   overflow-anchor: none;

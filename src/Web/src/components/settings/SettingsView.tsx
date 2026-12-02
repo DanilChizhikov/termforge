@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { AiBridgeSection } from './AiBridgeSection';
+import { AnvilSettingsSection } from './AnvilSettingsSection';
 import { DockerConfirmationsSection } from './DockerConfirmationsSection';
 import { ImportExportSection } from './ImportExportSection';
 import { KeyboardShortcutsSection } from './KeyboardShortcutsSection';
@@ -21,6 +22,7 @@ export function SettingsView({ anvilEnabled = true }: { anvilEnabled?: boolean }
         <a href="#settings-import-export" className="settings-nav-link">
           Import &amp; export
         </a>
+        <a href="#settings-workspace" className="settings-nav-link">Workspace</a>
         <a href="#settings-keyboard-shortcuts" className="settings-nav-link">Keyboard Shortcuts</a>
         <UpdatesNavLink />
       </nav>
@@ -36,6 +38,7 @@ export function SettingsView({ anvilEnabled = true }: { anvilEnabled?: boolean }
           <DockerConfirmationsSection />
           <AiBridgeSection />
           <ImportExportSection />
+          <AnvilSettingsSection />
           <KeyboardShortcutsSection anvilEnabled={anvilEnabled} />
           <UpdatesCard />
         </div>

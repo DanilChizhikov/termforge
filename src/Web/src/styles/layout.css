@@ -1001,7 +1001,8 @@
   background: var(--surface-raised);
 }
 
-.workspace-restore-notice {
+.workspace-restore-notice,
+.anvil-offer {
   flex: none;
   margin: 8px 12px 0;
 }

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { apiClient, type ApiClient } from '../api/client';
+import { getAnvilPreference } from './anvilPreference';
 import {
   getWorkspace,
   saveWorkspace,
@@ -87,7 +88,7 @@ export function dismissWorkspaceRestoreWarning(): void {
   setWarning(null);
 }
 
-export function applyWorkspaceRestore(restore: WorkspaceRestore, known?: ReadonlySet<string>): void {
+export function applyWorkspaceRestore(restore: WorkspaceRestore, known?: ReadonlySet<string>, keepAnvilGeometry = true): void {
   const { state, drafts } = restore;
   const prepared = state.windowLayout === undefined ? undefined : prepareWindowLayout(state.windowLayout, state, known, false);
   const live = prepared?.layout.workspace ?? state;
@@ -112,7 +113,7 @@ export function applyWorkspaceRestore(restore: WorkspaceRestore, known?: Readonl
   setCommandHistoryOpen(prepared?.layout.commandHistoryOpen ?? true);
   restoreWorkspaceFilePanes(prepared?.layout.filePanes);
   restoreDockerDetail(prepared?.layout.placements ?? []);
-  restoreDockLayout(prepared?.layout);
+  restoreDockLayout(prepared?.layout, undefined, keepAnvilGeometry);
   const { snapshots, activeSnapshotId } = state;
   restoreWindowSnapshots({
     ...(snapshots === undefined ? {} : { snapshots }),
@@ -129,7 +130,7 @@ export async function restoreWorkspace(client: ApiClient = apiClient): Promise<b
     const known = needsConnections
       ? await ensureConnectionsLoaded().then(() => new Set(getConnections().map(({ id }) => id))).catch(() => undefined)
       : undefined;
-    applyWorkspaceRestore(restore, known);
+    applyWorkspaceRestore(restore, known, getAnvilPreference() === true);
     return true;
   } catch {
     return false;

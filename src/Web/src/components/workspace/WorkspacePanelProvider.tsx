@@ -1,8 +1,8 @@
-import { createContext, useCallback, useContext, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { WindowPanel } from '../../api/workspace';
 import type { FloatingRect } from '../../state/floatingGeometry';
 import {
-  applyPanelDrop, raiseFloatingPanel, resizeDockSplit, returnDockPanel, selectDockTab,
+  applyPanelDrop, raiseFloatingPanel, resizeDockSplit, returnDockPanel, returnPanelsToOrigins, selectDockTab,
   type DockNode, type PanelDrop, type PanelPlacement,
 } from '../../state/workspaceDocking';
 import { createDockStore, workspaceDockStore } from '../../state/workspaceDockStore';
@@ -11,6 +11,7 @@ import { getVisibleCanvasRect } from './workspaceDockGeometry';
 export type { PanelPlacement } from '../../state/workspaceDocking';
 
 interface WorkspacePanels {
+  anvilEnabled: boolean;
   persistent: boolean;
   placements: ReadonlyMap<string, PanelPlacement>;
   trees: ReadonlyMap<string, DockNode>;
@@ -45,14 +46,23 @@ export function isPanelAway(placement: PanelPlacement | undefined, originalSlotI
   return placement !== undefined && (placement.mode === 'floating' || placement.slotId !== originalSlotId);
 }
 
-export function WorkspacePanelProvider({ children, persistent = false }: { children: ReactNode; persistent?: boolean }) {
+export function WorkspacePanelProvider({ children, persistent = false, anvilEnabled = true }: {
+  children: ReactNode;
+  persistent?: boolean;
+  anvilEnabled?: boolean;
+}) {
   const [localStore] = useState(createDockStore);
   const store = persistent ? workspaceDockStore : localStore;
-  const layout = useSyncExternalStore(store.subscribe, store.get, store.get);
+  const storedLayout = useSyncExternalStore(store.subscribe, store.get, store.get);
+  const layout = useMemo(() => anvilEnabled ? storedLayout : returnPanelsToOrigins(storedLayout), [anvilEnabled, storedLayout]);
   const [titles, setTitles] = useState<ReadonlyMap<string, string>>(() => new Map());
   const [slots, setSlots] = useState<ReadonlyMap<string, HTMLElement>>(() => new Map());
   const [floatingLayer, setFloatingLayer] = useState<HTMLDivElement | null>(null);
   const floatingCanvas = useMemo(() => getFloatingCanvas(layout.placements), [layout.placements]);
+
+  useLayoutEffect(() => {
+    if (layout !== storedLayout) store.update(returnPanelsToOrigins);
+  }, [layout, store, storedLayout]);
 
   const registerPanel = useCallback((panel: Omit<WindowPanel, 'placement'>) => {
     const unregister = store.register(panel);
@@ -72,10 +82,11 @@ export function WorkspacePanelProvider({ children, persistent = false }: { child
   }, []);
 
   const dropPanel: WorkspacePanels['dropPanel'] = useCallback((drop) => {
+    if (!anvilEnabled) return;
     const canvas = floatingLayer?.closest<HTMLElement>('.workspace-canvas');
     const viewport = canvas == null || drop.target !== null ? undefined : getVisibleCanvasRect(canvas);
     store.update((current) => applyPanelDrop(current, drop, viewport));
-  }, [floatingLayer, store]);
+  }, [anvilEnabled, floatingLayer, store]);
 
   const raisePanel = useCallback((id: string) => {
     store.update((current) => raiseFloatingPanel(current, id));
@@ -107,7 +118,7 @@ export function WorkspacePanelProvider({ children, persistent = false }: { child
 
   return (
     <WorkspacePanelContext.Provider value={{
-      persistent, placements: layout.placements, trees: layout.trees, titles, slots, floatingLayer, floatingCanvas, setFloatingLayer,
+      anvilEnabled, persistent, placements: layout.placements, trees: layout.trees, titles, slots, floatingLayer, floatingCanvas, setFloatingLayer,
       registerPanel, updateTitle, registerSlot, detachPanel, dockPanel, commitFloatingRect, dropPanel, raisePanel, selectTab, resizeSplit,
     }}>
       {children}

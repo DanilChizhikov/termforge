@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { WindowLayout } from '../api/workspace';
+import { getAnvilPreference } from './anvilPreference';
 import { setCommandHistoryOpen, subscribeCommandHistoryOpen } from './commandHistoryVisibility';
 import { ensureConnectionsLoaded, getConnections, getLoadedConnections, subscribeConnections } from './connections';
 import { restoreDockerDetail } from './dockerDetails';
@@ -61,7 +62,7 @@ export function applyWindowSnapshot(id: string): Promise<WindowSnapshotApplyResu
 }
 
 export async function restoreLiveWindowLayout(layout: WindowLayout, id: string): Promise<WindowSnapshotApplyResult | null> {
-  if (applying) return null;
+  if (applying || getAnvilPreference() === false) return null;
   applying = true;
   try {
     await ensureConnectionsLoaded();
@@ -71,6 +72,7 @@ export async function restoreLiveWindowLayout(layout: WindowLayout, id: string):
     const removing = () => getEditorFiles().files.filter(({ key }) => !retainedEditorKeys.has(key));
     const dirty = removing().filter((file) => file.dirty).map((file) => file.key);
     if (dirty.length > 0 && !await confirmEditorReplacement(dirty)) return null;
+    if (getAnvilPreference() === false) return null;
     const removed = removing();
     if (removed.some((file) => file.dirty && !dirty.includes(file.key))) return null;
 

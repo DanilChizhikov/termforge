@@ -17,6 +17,9 @@ interface DockOrigin {
 export function DockLayout({ origin, hidden }: { origin: DockOrigin; hidden?: boolean }) {
   const panels = useWorkspacePanels();
   const region = useRegionToggleState();
+  if (panels?.anvilEnabled !== true) {
+    return origin.panelId === undefined ? origin.root : <PanelSlot id={origin.slotId} panelId={origin.panelId} hidden={hidden ?? false} />;
+  }
   const tree = panels?.trees.get(origin.slotId) ?? originStack(origin.slotId);
   const native = origin.panelId === undefined ? undefined : panels?.placements.get(origin.panelId);
   const hasNative = native?.mode === 'tiled' && native.slotId === origin.slotId;

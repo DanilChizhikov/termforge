@@ -6,7 +6,7 @@ import { TransfersIndicator } from './TransfersIndicator';
 import { UpdateNotice } from './UpdateNotice';
 import { WindowSnapshotControls } from './WindowSnapshotControls';
 
-export function AppHeader() {
+export function AppHeader({ anvilEnabled = false }: { anvilEnabled?: boolean }) {
   const view = useAppView();
   const inSettings = view === 'settings';
   const [exiting, setExiting] = useState(false);
@@ -38,7 +38,7 @@ export function AppHeader() {
           </>
         ) : null}
       </div>
-      <WindowSnapshotControls visible={!inSettings} />
+      {anvilEnabled && <WindowSnapshotControls visible={!inSettings} />}
       <div className="app-header-spacer" />
       {inSettings ? (
         <button type="button" className="btn btn-sm btn-header" onClick={showWorkspace}>

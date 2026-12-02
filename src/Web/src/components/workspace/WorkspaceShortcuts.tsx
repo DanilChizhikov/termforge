@@ -32,7 +32,7 @@ export function WorkspaceShortcuts({ hidden = false }: { hidden?: boolean }) {
   }, [toast]);
 
   const canRun = useEffectEvent((code: string) => {
-    if (canvas == null || canvas.hidden || isModalOpen()) return false;
+    if (panels?.anvilEnabled !== true || canvas == null || canvas.hidden || isModalOpen()) return false;
     const index = snapshotCodes.indexOf(code);
     return index === -1 || (!pending && getWindowSnapshots().snapshots?.[index] !== undefined);
   });
@@ -70,7 +70,7 @@ export function WorkspaceShortcuts({ hidden = false }: { hidden?: boolean }) {
 
   return (
     <div role="status">
-      {toast !== null && !hidden && (
+      {toast !== null && !hidden && panels?.anvilEnabled === true && (
         <div className="notice workspace-shortcut-toast">{toast.message}</div>
       )}
     </div>

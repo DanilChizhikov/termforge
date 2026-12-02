@@ -1,5 +1,5 @@
 import type { WindowLayout, WindowPanel, WindowPanelResource } from '../api/workspace';
-import { emptyDockLayout, registerDockPanel, unregisterDockPanel, type DockLayout, type PanelPlacement } from './workspaceDocking';
+import { emptyDockLayout, registerDockPanel, returnPanelsToOrigins, unregisterDockPanel, type DockLayout, type PanelPlacement } from './workspaceDocking';
 
 export function createDockStore(deferUnregister = false) {
   let layout = emptyDockLayout();
@@ -62,12 +62,13 @@ export function serializeDockLayout(layout: DockLayout): WindowLayout {
   };
 }
 
-export function restoreDockLayout(saved?: WindowLayout, retainPanel?: (panel: WindowPanel) => boolean): void {
+export function restoreDockLayout(saved?: WindowLayout, retainPanel?: (panel: WindowPanel) => boolean, keepGeometry = true): void {
   if (saved === undefined) {
     workspaceDockStore.replace(emptyDockLayout());
     return;
   }
-  workspaceDockStore.replace(prepareDockLayout(saved, retainPanel));
+  const layout = prepareDockLayout(saved, retainPanel);
+  workspaceDockStore.replace(keepGeometry ? layout : returnPanelsToOrigins(layout));
 }
 
 export function prepareDockLayout(saved: WindowLayout, retainPanel?: (panel: WindowPanel) => boolean): DockLayout {

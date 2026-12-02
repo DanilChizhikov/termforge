@@ -2,6 +2,7 @@ import { Group, Panel, Separator } from 'react-resizable-panels';
 import { AppHeader } from './components/AppHeader';
 import { CollapsibleRegion } from './components/CollapsibleRegion';
 import { AiApprovalPrompt } from './components/AiApprovalPrompt';
+import { AnvilOffer } from './components/AnvilOffer';
 import { HostKeyPrompt } from './components/HostKeyPrompt';
 import { ServerSidebar } from './components/ServerSidebar';
 import { SessionBanner } from './components/SessionBanner';
@@ -14,6 +15,7 @@ import { MovablePanel } from './components/workspace/MovablePanel';
 import { WorkspaceCanvas } from './components/workspace/WorkspaceCanvas';
 import { WorkspacePanelProvider } from './components/workspace/WorkspacePanelProvider';
 import { WorkspaceShortcuts } from './components/workspace/WorkspaceShortcuts';
+import { useAnvilPreference } from './state/anvilPreference';
 import { useAppView } from './state/appView';
 import { useConnections } from './state/connections';
 import { usePersistentLayout } from './state/workspaceLayout';
@@ -27,16 +29,19 @@ function defaultAppLayout(width: number) {
 
 export function App({ persistWorkspace = false }: { persistWorkspace?: boolean }) {
   const view = useAppView();
+  const preference = useAnvilPreference();
+  const anvilEnabled = preference === true;
   useConnections();
   const layout = usePersistentLayout('app-layout', defaultAppLayout);
 
   return (
     <div className="app">
-      <AppHeader />
+      <AppHeader anvilEnabled={anvilEnabled} />
       <SessionBanner />
+      {preference === null && view === 'workspace' && <AnvilOffer />}
       <WorkspaceRestoreNotice />
-      <WindowSnapshotWarning />
-      <WorkspacePanelProvider persistent={persistWorkspace}>
+      {anvilEnabled && <WindowSnapshotWarning />}
+      <WorkspacePanelProvider persistent={persistWorkspace} anvilEnabled={anvilEnabled}>
         <WorkspaceCanvas hidden={view !== 'workspace'}>
           <Group orientation="horizontal" id="app-layout" className="group" {...layout}>
             <CollapsibleRegion id="servers" title="Servers" defaultSize={`${DEFAULT_SIDEBAR_WIDTH}px`} minSize="200px" collapsedLayout="content">
@@ -52,7 +57,7 @@ export function App({ persistWorkspace = false }: { persistWorkspace?: boolean }
         </WorkspaceCanvas>
         <WorkspaceShortcuts hidden={view !== 'workspace'} />
       </WorkspacePanelProvider>
-      {view === 'settings' ? <SettingsView /> : null}
+      {view === 'settings' ? <SettingsView anvilEnabled={anvilEnabled} /> : null}
       <HostKeyPrompt />
       <AiApprovalPrompt />
     </div>
