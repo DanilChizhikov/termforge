@@ -53,16 +53,16 @@ internal static class WindowSnapshotCatalog
             : new WorkspaceStateError("The active window snapshot does not exist.");
     }
 
-    public static WorkspaceState WithCatalog(WorkspaceState state, WorkspaceState? previous = null)
+    public static WorkspaceState WithCatalog(WorkspaceState state, WorkspaceState? previous = null, string? restoredSnapshotId = null)
     {
-        var snapshots = NormalizeSnapshots(state.Snapshots, previous?.Snapshots);
+        var snapshots = NormalizeSnapshots(state.Snapshots, previous?.Snapshots, restoredSnapshotId);
         var previousId = previous?.ActiveSnapshotId;
         var activeId = state.ActiveSnapshotId ?? (snapshots.Any(snapshot => snapshot.Id == previousId) ? previousId : DefaultId);
         return state with { Snapshots = snapshots, ActiveSnapshotId = activeId };
     }
 
     private static IReadOnlyList<WindowSnapshot> NormalizeSnapshots(
-        IReadOnlyList<WindowSnapshot>? incoming, IReadOnlyList<WindowSnapshot>? previous)
+        IReadOnlyList<WindowSnapshot>? incoming, IReadOnlyList<WindowSnapshot>? previous, string? restoredSnapshotId)
     {
         if (incoming is null)
         {
@@ -82,13 +82,30 @@ internal static class WindowSnapshotCatalog
             }
         }
 
+        WindowSnapshot? restored = null;
+        var restoredIndex = 0;
         for (var i = 1; i < incoming.Count; i++)
         {
             var snapshot = incoming[i];
             if (remaining.ContainsKey(snapshot.Id))
             {
-                ordered.Add(snapshot with { Name = snapshot.Name.Trim() });
+                var normalized = snapshot with { Name = snapshot.Name.Trim() };
+                if (snapshot.Id == restoredSnapshotId)
+                {
+                    restored = normalized;
+                    restoredIndex = i;
+                }
+                else
+                {
+                    ordered.Add(normalized);
+                }
             }
+        }
+
+        if (restored is not null)
+        {
+            var index = Math.Min(restoredIndex, ordered.Count);
+            ordered.Insert(index, restored);
         }
 
         return ordered.AsReadOnly();

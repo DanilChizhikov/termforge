@@ -89,6 +89,7 @@ export interface WorkspaceEditorDraft {
 export interface WorkspaceSnapshot {
   state: WorkspaceState;
   drafts: WorkspaceEditorDraft[];
+  restoredSnapshotId?: string;
 }
 
 export interface WorkspaceWarning {

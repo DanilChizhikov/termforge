@@ -20,7 +20,7 @@ import { getEditorDrafts, restoreEditorDrafts, subscribeEditorDrafts } from './e
 import { editorFileKey, getEditorFiles, restoreEditorFiles, subscribeEditorFiles } from './editorFiles';
 import { getFilePaths, restoreFilePaths, subscribeFilePaths } from './filePaths';
 import { getSelectedServerId, selectServer, subscribeSelectedServer } from './selectedServer';
-import { getWindowSnapshots, restoreWindowSnapshots, subscribeWindowSnapshots } from './windowSnapshots';
+import { getWindowSnapshots, restoreWindowSnapshots, subscribeWindowSnapshots, type WindowSnapshotsState } from './windowSnapshots';
 import { captureDockLayout, restoreDockLayout, workspaceDockStore } from './workspaceDockStore';
 import { getWorkspaceLayout, restoreWorkspaceLayout, subscribeWorkspaceLayout } from './workspaceLayout';
 import { markWorkspaceSaved } from './workspaceSaved';
@@ -50,6 +50,12 @@ export interface WorkspaceAutosaveOptions {
 interface AutosaveController {
   flush: () => Promise<void>;
   flushStrict: () => Promise<void>;
+  saveCatalog: (change: CatalogChange) => Promise<void>;
+}
+
+interface CatalogChange {
+  catalog: Required<WindowSnapshotsState>;
+  restoredSnapshotId?: string;
 }
 
 let warning: WorkspaceWarning | null = null;
@@ -177,9 +183,8 @@ export function captureWindowLayout(): WindowLayout {
   return { ...captureLiveWindowLayout(), workspace: captureWorkspaceLayoutState() };
 }
 
-export function buildWorkspaceSnapshot(): WorkspaceSnapshot {
+export function buildWorkspaceSnapshot(catalog = getWindowSnapshots()): WorkspaceSnapshot {
   const state = captureWorkspaceLayoutState();
-  const catalog = getWindowSnapshots();
   const windowLayout = captureLiveWindowLayout();
   const hasWindowLayout = catalog.snapshots !== undefined || windowLayout.placements.length > 0;
   const drafts = getEditorDrafts();
@@ -210,14 +215,14 @@ export function startWorkspaceAutosave(options: WorkspaceAutosaveOptions = {}): 
   let lastSavedActiveId = initial.state.activeSnapshotId;
   let pending: Promise<void> = Promise.resolve();
 
-  const enqueueSave = (force: boolean): Promise<void> => {
-    const snapshot = buildWorkspaceSnapshot();
-    const serialized = JSON.stringify(snapshot);
-    const { snapshots, activeSnapshotId, ...state } = snapshot.state;
-    const catalog = JSON.stringify(snapshots);
+  const enqueueSave = (force: boolean, change?: CatalogChange): Promise<void> => {
     const saving = pending.then(async () => {
+      const snapshot = buildWorkspaceSnapshot(change?.catalog);
+      const serialized = JSON.stringify(snapshot);
+      const { snapshots, activeSnapshotId, ...state } = snapshot.state;
+      const catalog = JSON.stringify(snapshots);
       if (!force && serialized === lastSaved) return;
-      const catalogChanged = snapshots !== undefined && catalog !== lastSavedCatalog;
+      const catalogChanged = snapshots !== undefined && (change !== undefined || catalog !== lastSavedCatalog);
       const activeChanged = activeSnapshotId !== undefined && activeSnapshotId !== lastSavedActiveId;
       await saveWorkspace({
         state: {
@@ -226,11 +231,13 @@ export function startWorkspaceAutosave(options: WorkspaceAutosaveOptions = {}): 
           ...(activeChanged ? { activeSnapshotId } : {}),
         },
         drafts: snapshot.drafts,
+        ...(change?.restoredSnapshotId === undefined ? {} : { restoredSnapshotId: change.restoredSnapshotId }),
       }, client);
       lastSaved = serialized;
       lastSavedCatalog = catalog;
       lastSavedActiveId = activeSnapshotId;
       markWorkspaceSaved(new Date());
+      if (change !== undefined) restoreWindowSnapshots(change.catalog);
     });
     pending = saving.catch(() => undefined);
     return saving;
@@ -273,7 +280,7 @@ export function startWorkspaceAutosave(options: WorkspaceAutosaveOptions = {}): 
     subscribeWorkspaceFilePanes(schedule),
   ];
   window.addEventListener('pagehide', flushOnHide);
-  const flushStrict = (): Promise<void> => {
+  const flushStrict = (change?: CatalogChange): Promise<void> => {
     if (autosavePaused) {
       return Promise.reject(new Error('Workspace saving is paused. Finish the current operation before updating.'));
     }
@@ -281,9 +288,9 @@ export function startWorkspaceAutosave(options: WorkspaceAutosaveOptions = {}): 
       clearTimeout(timer);
       timer = null;
     }
-    return enqueueSave(true);
+    return enqueueSave(true, change);
   };
-  const controller: AutosaveController = { flush, flushStrict };
+  const controller: AutosaveController = { flush, flushStrict, saveCatalog: flushStrict };
   autosave = controller;
 
   return () => {
@@ -317,4 +324,11 @@ export function flushWorkspaceStateStrict(): Promise<void> {
     return Promise.reject(new Error('Workspace persistence is not ready. Restart was cancelled to protect your drafts.'));
   }
   return autosave.flushStrict();
+}
+
+export function saveWindowSnapshotCatalog(change: CatalogChange): Promise<void> {
+  if (autosave === null) {
+    return Promise.reject(new Error('Workspace persistence is unavailable.'));
+  }
+  return autosave.saveCatalog(change);
 }

@@ -4,6 +4,7 @@ import { ExitDialog } from './ExitDialog';
 import { BrandMarkIcon, ChevronLeftIcon, SettingsIcon } from './icons/Icons';
 import { TransfersIndicator } from './TransfersIndicator';
 import { UpdateNotice } from './UpdateNotice';
+import { WindowSnapshotControls } from './WindowSnapshotControls';
 
 export function AppHeader() {
   const view = useAppView();
@@ -37,6 +38,7 @@ export function AppHeader() {
           </>
         ) : null}
       </div>
+      <WindowSnapshotControls visible={!inSettings} />
       <div className="app-header-spacer" />
       {inSettings ? (
         <button type="button" className="btn btn-sm btn-header" onClick={showWorkspace}>

@@ -6,6 +6,7 @@
 }
 
 .app-header {
+  position: relative;
   display: flex;
   flex: none;
   flex-wrap: wrap;
@@ -57,6 +58,116 @@
 
 .app-header-spacer {
   flex: 1 1 20px;
+}
+
+.window-snapshot-controls {
+  position: relative;
+  min-width: 0;
+}
+
+.window-snapshot-trigger {
+  max-width: min(240px, calc(100vw - 28px));
+}
+
+.window-snapshot-trigger span,
+.window-snapshot-name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.window-snapshot-list {
+  position: absolute;
+  z-index: 11;
+  top: calc(100% + 6px);
+  inset-inline-start: 0;
+  display: grid;
+  gap: 6px;
+  width: min(384px, calc(100vw - 150px));
+  max-height: min(440px, 70vh);
+  overflow: auto;
+  padding: 8px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--surface-card);
+  box-shadow: var(--shadow-dialog);
+}
+
+.window-snapshot-rows {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.window-snapshot-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+}
+
+.window-snapshot-name {
+  flex: 1 1 8ch;
+  justify-content: flex-start;
+  min-width: 0;
+}
+
+.window-snapshot-name[aria-current="true"] {
+  background: var(--surface-selected);
+  color: var(--text-primary);
+}
+
+.window-snapshot-row-actions {
+  display: flex;
+  gap: 2px;
+}
+
+.window-snapshot-row-actions .btn {
+  padding-inline: 6px;
+}
+
+.window-snapshot-dialog {
+  width: min(460px, calc(100% - 32px));
+  margin: auto;
+  padding: 0;
+}
+
+.window-snapshot-dialog::backdrop {
+  background: var(--surface-overlay);
+}
+
+.window-snapshot-feedback {
+  position: fixed;
+  z-index: 10;
+  top: 60px;
+  right: 12px;
+  display: grid;
+  justify-items: end;
+  gap: 6px;
+  max-width: min(460px, calc(100vw - 24px));
+  pointer-events: none;
+}
+
+.window-snapshot-feedback > .notice {
+  pointer-events: auto;
+}
+
+.window-snapshot-undo {
+  border: 1px solid var(--border-default);
+  box-shadow: var(--shadow-dialog);
+}
+
+@media (max-width: 480px) {
+  .window-snapshot-controls {
+    position: static;
+  }
+
+  .window-snapshot-list {
+    inset-inline-start: 14px;
+    width: calc(100% - 28px);
+  }
 }
 
 .brand-separator {
