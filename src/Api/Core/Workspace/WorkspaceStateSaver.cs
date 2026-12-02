@@ -20,7 +20,7 @@ public sealed class WorkspaceStateSaver(IWorkspaceStateStore store, WorkspaceCon
         var filtered = await connectionFilter.ApplyAsync(snapshot!, cancellationToken);
         var previousDocument = await store.LoadDocumentAsync(cancellationToken);
         var previous = WorkspaceStateReader.ReadCurrent(previousDocument);
-        var state = WindowSnapshotCatalog.WithCatalog(filtered.State, previous);
+        var state = WindowSnapshotCatalog.WithCatalog(filtered.State, previous, filtered.RestoredSnapshotId);
         var catalogError = WindowSnapshotCatalog.Validate(state);
         if (catalogError is not null)
         {

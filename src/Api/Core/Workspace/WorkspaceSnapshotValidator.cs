@@ -11,7 +11,18 @@ public static class WorkspaceSnapshotValidator
             return new WorkspaceStateError("The workspace snapshot is missing.");
         }
 
-        return WorkspaceStateValidator.Validate(snapshot.State) ?? ValidateDrafts(snapshot.Drafts, snapshot.State.EditorTabs);
+        var invalid = WorkspaceStateValidator.Validate(snapshot.State);
+        if (invalid is not null)
+        {
+            return invalid;
+        }
+
+        if (snapshot.RestoredSnapshotId is { } id && snapshot.State.Snapshots?.Skip(1).Any(item => item.Id == id) != true)
+        {
+            return new WorkspaceStateError("The restored window snapshot must be a user snapshot in the catalog.");
+        }
+
+        return ValidateDrafts(snapshot.Drafts, snapshot.State.EditorTabs);
     }
 
     private static WorkspaceStateError? ValidateDrafts(IReadOnlyList<WorkspaceEditorDraft>? drafts, IReadOnlyList<WorkspaceEditorTab> editorTabs)

@@ -50,6 +50,36 @@ public sealed class WindowSnapshotsTests
     }
 
     [TestMethod]
+    public async Task Save_RestoresADeletedSnapshotToItsOriginalPosition()
+    {
+        await using var api = await TerminalApiHarness.StartAsync(TestContext);
+        var initial = await LoadAsync(api);
+        var builtIn = initial.Snapshots![0];
+        var layout = new WindowLayout();
+        var first = new WindowSnapshot("first", "First", layout);
+        var deleted = new WindowSnapshot("deleted", "Deleted", layout);
+        var last = new WindowSnapshot("last", "Last", layout);
+        var added = new WindowSnapshot("added", "Added", layout);
+        var original = initial with { Snapshots = [builtIn, first, deleted, last] };
+        await SaveSuccessfullyAsync(api, original);
+        var afterDeletion = initial with { Snapshots = [builtIn, first, last, added], ActiveSnapshotId = added.Id };
+        await SaveSuccessfullyAsync(api, afterDeletion);
+
+        var restoredState = afterDeletion with { Snapshots = [builtIn, first, deleted, last, added] };
+        var undo = new WorkspaceSnapshot(restoredState, []) { RestoredSnapshotId = deleted.Id };
+        using var response = await api.SendAsync(HttpMethod.Put, WorkspacePath, undo);
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        var restored = await LoadAsync(api);
+        restored.Snapshots!.Select(snapshot => snapshot.Id).Should().Equal("default", "first", "deleted", "last", "added");
+        restored.ActiveSnapshotId.Should().Be(added.Id);
+
+        var invalidUndo = undo with { RestoredSnapshotId = builtIn.Id };
+        using var invalidResponse = await api.SendAsync(HttpMethod.Put, WorkspacePath, invalidUndo);
+        invalidResponse.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [TestMethod]
     public async Task Save_EnforcesCatalogLimitUniqueNamesAndImmutableDefault()
     {
         await using var api = await TerminalApiHarness.StartAsync(TestContext);
