@@ -107,6 +107,11 @@
   border-bottom: 1px solid var(--border-faint);
 }
 
+.settings-shortcuts,
+.settings-shortcut-key {
+  margin: 0;
+}
+
 .settings-row:last-child {
   border-bottom: 0;
 }

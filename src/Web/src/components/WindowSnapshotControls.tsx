@@ -1,6 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { WindowSnapshot } from '../api/workspace';
+import { getGlobalShortcutAvailability } from '../keyboard/globalShortcuts';
+import { workspaceShortcutLabels } from '../keyboard/shortcutLabels';
+import { WORKSPACE_SHORTCUT_CODES } from '../keyboard/workspaceShortcutCodes';
 import { useWindowSnapshotDirty } from '../state/applyWindowSnapshot';
 import {
   applySnapshot,
@@ -35,6 +38,8 @@ export function WindowSnapshotControls({ visible }: { visible: boolean }) {
   const controls = useRef<HTMLDivElement>(null);
   const listId = useId();
   const open = visible && menuOpen;
+  const availability = getGlobalShortcutAvailability();
+  const focusShortcut = workspaceShortcutLabels(WORKSPACE_SHORTCUT_CODES.focusSnapshots, availability);
   const active = snapshots?.find(({ id }) => id === activeSnapshotId);
   const dialogSnapshot = dialog && dialog.kind !== 'save' ? snapshots?.find(({ id }) => id === dialog.id) : undefined;
 
@@ -80,6 +85,7 @@ export function WindowSnapshotControls({ visible }: { visible: boolean }) {
             id={TRIGGER_ID}
             className="btn btn-sm btn-header window-snapshot-trigger"
             aria-expanded={open}
+            aria-keyshortcuts={focusShortcut?.aria}
             aria-controls={open ? listId : undefined}
             onClick={() => setWindowSnapshotMenuOpen(!open)}
           >
@@ -89,41 +95,46 @@ export function WindowSnapshotControls({ visible }: { visible: boolean }) {
           {open && (
             <section className="window-snapshot-list" id={listId} aria-label="Layout snapshots" aria-busy={pending}>
               <ul className="window-snapshot-rows">
-                {snapshots?.map((snapshot) => (
-                  <li className="window-snapshot-row" key={snapshot.id}>
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-ghost window-snapshot-name"
-                      aria-current={snapshot.id === activeSnapshotId ? 'true' : undefined}
-                      title={snapshot.name}
-                      disabled={pending}
-                      onClick={() => {
-                        focusWindowSnapshotControls();
-                        void applySnapshot(snapshot.id);
-                      }}
-                    >
-                      <span>{snapshot.name}</span>
-                    </button>
-                    {snapshot.id !== DEFAULT_WINDOW_SNAPSHOT_ID && (
-                      <div className="window-snapshot-row-actions">
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-ghost"
-                          aria-label={'Update ' + snapshot.name}
-                          disabled={pending}
-                          onClick={() => {
-                            focusWindowSnapshotControls();
-                            void updateSnapshot(snapshot.id);
-                          }}
-                        >Update</button>
-                        <button type="button" className="btn btn-sm btn-ghost" aria-label={'Rename ' + snapshot.name}
-                          disabled={pending} onClick={() => openDialog({ kind: 'rename', id: snapshot.id })}>Rename</button>
-                        <button type="button" className="btn btn-sm btn-ghost" aria-label={'Delete ' + snapshot.name}
-                          disabled={pending} onClick={() => openDialog({ kind: 'delete', id: snapshot.id })}>Delete</button>
-                      </div>
-                    )}
-                  </li>
-                ))}
+                {snapshots?.map((snapshot, index) => {
+                  const shortcut = workspaceShortcutLabels(WORKSPACE_SHORTCUT_CODES.applySnapshots[index], availability);
+                  return (
+                    <li className="window-snapshot-row" key={snapshot.id}>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-ghost window-snapshot-name"
+                        aria-current={snapshot.id === activeSnapshotId ? 'true' : undefined}
+                        aria-keyshortcuts={shortcut?.aria}
+                        title={snapshot.name}
+                        disabled={pending}
+                        onClick={() => {
+                          focusWindowSnapshotControls();
+                          void applySnapshot(snapshot.id);
+                        }}
+                      >
+                        <span>{snapshot.name}</span>
+                        {shortcut && <kbd className="kbd shortcut-key" aria-hidden="true">{shortcut.visual}</kbd>}
+                      </button>
+                      {snapshot.id !== DEFAULT_WINDOW_SNAPSHOT_ID && (
+                        <div className="window-snapshot-row-actions">
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-ghost"
+                            aria-label={'Update ' + snapshot.name}
+                            disabled={pending}
+                            onClick={() => {
+                              focusWindowSnapshotControls();
+                              void updateSnapshot(snapshot.id);
+                            }}
+                          >Update</button>
+                          <button type="button" className="btn btn-sm btn-ghost" aria-label={'Rename ' + snapshot.name}
+                            disabled={pending} onClick={() => openDialog({ kind: 'rename', id: snapshot.id })}>Rename</button>
+                          <button type="button" className="btn btn-sm btn-ghost" aria-label={'Delete ' + snapshot.name}
+                            disabled={pending} onClick={() => openDialog({ kind: 'delete', id: snapshot.id })}>Delete</button>
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
               <button
                 type="button"

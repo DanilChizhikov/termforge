@@ -2,13 +2,14 @@ import { useState } from 'react';
 import { AiBridgeSection } from './AiBridgeSection';
 import { DockerConfirmationsSection } from './DockerConfirmationsSection';
 import { ImportExportSection } from './ImportExportSection';
+import { KeyboardShortcutsSection } from './KeyboardShortcutsSection';
 import { ReadOnlyServersSection } from './ReadOnlyServersSection';
 import { RecordingList } from './RecordingList';
 import { RecordingSettingsSection } from './RecordingSettingsSection';
 import { UpdatesCard } from './UpdatesCard';
 import { UpdatesNavLink } from './UpdatesNavLink';
 
-export function SettingsView() {
+export function SettingsView({ anvilEnabled = true }: { anvilEnabled?: boolean }) {
   const [version, setVersion] = useState(0);
 
   return (
@@ -20,6 +21,7 @@ export function SettingsView() {
         <a href="#settings-import-export" className="settings-nav-link">
           Import &amp; export
         </a>
+        <a href="#settings-keyboard-shortcuts" className="settings-nav-link">Keyboard Shortcuts</a>
         <UpdatesNavLink />
       </nav>
       <main id="settings-security" className="settings-main">
@@ -34,6 +36,7 @@ export function SettingsView() {
           <DockerConfirmationsSection />
           <AiBridgeSection />
           <ImportExportSection />
+          <KeyboardShortcutsSection anvilEnabled={anvilEnabled} />
           <UpdatesCard />
         </div>
       </main>

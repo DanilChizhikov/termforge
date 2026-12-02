@@ -892,6 +892,11 @@ dl.fingerprint {
   font-size: var(--text-badge);
 }
 
+.shortcut-key {
+  flex: none;
+  white-space: nowrap;
+}
+
 .ai-approval-dialog-diff {
   width: min(960px, 100%);
 }
