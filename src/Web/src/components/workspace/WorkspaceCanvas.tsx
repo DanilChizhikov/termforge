@@ -10,6 +10,7 @@ export const FloatingGestureContext = createContext<StartFloatingGesture | null>
 
 export function WorkspaceCanvas({ hidden, children }: { hidden?: boolean; children: ReactNode }) {
   const panels = useWorkspacePanels();
+  const anvilEnabled = panels?.anvilEnabled === true;
   const [canvas, setCanvas] = useState<HTMLDivElement | null>(null);
   const { start, preview, lostCapture } = useFloatingGesture(canvas, panels);
   const layerId = `floating-layer-${useId().replace(/[^a-z0-9_-]/gi, '')}`;
@@ -26,7 +27,7 @@ export function WorkspaceCanvas({ hidden, children }: { hidden?: boolean; childr
   }, [host]);
   useLayoutEffect(() => () => host.remove(), [host]);
   useLayoutEffect(() => {
-    if (floatingLayer == null || raisePanel === undefined) return;
+    if (!anvilEnabled || floatingLayer == null || raisePanel === undefined) return;
     const focus = (event: FocusEvent) => {
       if (!(event.target instanceof Element)) return;
       const panelId = event.target.closest<HTMLElement>('[data-floating-panel]')?.dataset.floatingPanel;
@@ -34,24 +35,27 @@ export function WorkspaceCanvas({ hidden, children }: { hidden?: boolean; childr
     };
     floatingLayer.addEventListener('focusin', focus);
     return () => floatingLayer.removeEventListener('focusin', focus);
-  }, [floatingLayer, raisePanel]);
+  }, [anvilEnabled, floatingLayer, raisePanel]);
 
   return (
-    <FloatingGestureContext.Provider value={start}>
+    <FloatingGestureContext.Provider value={anvilEnabled ? start : null}>
       <div
         ref={setCanvas}
         className="app-view workspace-canvas"
+        data-anvil-enabled={anvilEnabled || undefined}
         hidden={hidden}
-        onLostPointerCapture={lostCapture}
+        onLostPointerCapture={anvilEnabled ? lostCapture : undefined}
       >
         <DockLayout origin={{ slotId: WORKSPACE_ROOT, root: <div className="workspace-tiled-host" ref={attach} /> }} />
         {createPortal(children, host)}
-        <div id={layerId} className="workspace-floating-layer">
-          <style>{`#${layerId} { --canvas-width: ${width}px; --canvas-height: ${height}px; }`}</style>
-          <div ref={panels?.setFloatingLayer} className="workspace-floating-windows" />
-          {preview.dock === null ? null : <DragOverlay kind="target" rect={preview.dock.rect} />}
-          {preview.ghost === null ? null : <DragOverlay kind="ghost" rect={preview.ghost} />}
-        </div>
+        {anvilEnabled && (
+          <div id={layerId} className="workspace-floating-layer">
+            <style>{`#${layerId} { --canvas-width: ${width}px; --canvas-height: ${height}px; }`}</style>
+            <div ref={panels?.setFloatingLayer} className="workspace-floating-windows" />
+            {preview.dock === null ? null : <DragOverlay kind="target" rect={preview.dock.rect} />}
+            {preview.ghost === null ? null : <DragOverlay kind="ghost" rect={preview.ghost} />}
+          </div>
+        )}
       </div>
     </FloatingGestureContext.Provider>
   );

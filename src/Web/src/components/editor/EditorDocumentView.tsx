@@ -20,6 +20,7 @@ import {
   type FileAccess,
   type SudoCredentials,
 } from '../../api/sudoEditor';
+import { LEGACY_SHORTCUT_KEYS, legacyShortcutLabels } from '../../keyboard/shortcutLabels';
 import {
   editorDocumentReducer,
   INITIAL_DOCUMENT_STATE,
@@ -306,7 +307,7 @@ function OpenedEditorDocument({ file }: EditorDocumentViewProps) {
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
-    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === LEGACY_SHORTCUT_KEYS.saveRemoteFile) {
       event.preventDefault();
       requestSave();
     }
@@ -359,6 +360,7 @@ function OpenedEditorDocument({ file }: EditorDocumentViewProps) {
   const server = state.server;
   const diffOriginal = comparison?.content ?? server.content;
   const diffTitle = comparison?.title ?? 'Opened version';
+  const saveShortcut = legacyShortcutLabels('saveRemoteFile');
 
   return (
     <div className="editor-document" onKeyDown={handleKeyDown}>
@@ -409,9 +411,10 @@ function OpenedEditorDocument({ file }: EditorDocumentViewProps) {
           className="btn btn-sm btn-primary editor-save"
           disabled={!dirty || state.saving || state.conflict !== null || readOnly}
           title={readOnly ? 'Read-only server' : undefined}
+          aria-keyshortcuts={saveShortcut.aria}
           onClick={requestSave}
         >
-          {state.saving ? 'Saving…' : 'Save'} <kbd className="kbd">⌘S</kbd>
+          {state.saving ? 'Saving…' : 'Save'} <kbd className="kbd" aria-hidden="true">{saveShortcut.visual}</kbd>
         </button>
       </div>
       {state.conflict === null ? null : (

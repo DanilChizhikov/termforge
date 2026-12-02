@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { containsPoint, type DockPoint } from '../../state/dockTarget';
 import { adjustFloatingRect, type FloatingDirection, type FloatingRect } from '../../state/floatingGeometry';
 import { clampFloatingDrag } from '../../state/floatingPlacement';
@@ -42,6 +42,7 @@ const EMPTY_PREVIEW: DragPreview = { dock: null, ghost: null };
 export function useFloatingGesture(canvas: HTMLDivElement | null, panels: ReturnType<typeof useWorkspacePanels>) {
   const gesture = useRef<Gesture | null>(null);
   const [preview, setPreview] = useState(EMPTY_PREVIEW);
+  const anvilEnabled = panels?.anvilEnabled === true;
   const dropPanel = panels?.dropPanel;
 
   const start: StartFloatingGesture = useCallback((event, target) => {
@@ -100,7 +101,12 @@ export function useFloatingGesture(canvas: HTMLDivElement | null, panels: Return
     if (canvas?.hasPointerCapture(pointerId)) canvas.releasePointerCapture(pointerId);
   }, [canvas, dropPanel]);
 
+  useLayoutEffect(() => {
+    if (!anvilEnabled && gesture.current !== null) finish(gesture.current.pointerId, null);
+  }, [anvilEnabled, finish]);
+
   useEffect(() => {
+    if (!anvilEnabled) return;
     const move = (event: PointerEvent) => {
       const current = gesture.current;
       if (current?.pointerId !== event.pointerId || canvas === null) return;
@@ -130,7 +136,7 @@ export function useFloatingGesture(canvas: HTMLDivElement | null, panels: Return
       window.removeEventListener('pointercancel', cancel);
       window.removeEventListener('keydown', keyDown, true);
     };
-  }, [canvas, finish, update]);
+  }, [anvilEnabled, canvas, finish, update]);
 
   const lostCapture = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.target === event.currentTarget) finish(event.pointerId, null);

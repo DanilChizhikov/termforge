@@ -15,6 +15,7 @@ import {
   type SavedConnection,
   type SshConfigImportResult,
 } from '../api/connections';
+import { LEGACY_SHORTCUT_KEYS, legacyShortcutLabels } from '../keyboard/shortcutLabels';
 import { reloadConnections, useConnections } from '../state/connections';
 import { selectServer, useSelectedServerId } from '../state/selectedServer';
 import { getTerminalTabsSnapshot, subscribeTerminalTabs } from '../state/workspaceTerminals';
@@ -69,7 +70,7 @@ function filterConnections(connections: readonly SavedConnection[], filter: stri
 }
 
 function isFilterShortcut(event: KeyboardEvent): boolean {
-  if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'k') {
+  if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== LEGACY_SHORTCUT_KEYS.filterServers) {
     return false;
   }
   const target = event.target;
@@ -126,6 +127,7 @@ export function ServerSidebar() {
   const region = useRegionToggleState();
   const collapsed = region?.collapsed ?? false;
   const filterInputRef = useFilterShortcut(region, collapsed);
+  const shortcut = legacyShortcutLabels('filterServers');
 
   const reload = useCallback(async () => {
     const list = await reloadConnections();
@@ -252,7 +254,7 @@ export function ServerSidebar() {
             className="server-filter-input"
             placeholder="Filter servers"
             aria-label="Filter servers"
-            aria-keyshortcuts="Meta+K Control+K"
+            aria-keyshortcuts={shortcut.aria}
             value={filter}
             onChange={(event) => setFilter(event.target.value)}
             onKeyDown={(event) => {
@@ -263,7 +265,7 @@ export function ServerSidebar() {
             }}
           />
           <kbd className="kbd server-filter-shortcut" aria-hidden="true">
-            ⌘K
+            {shortcut.visual}
           </kbd>
         </label>
       )}

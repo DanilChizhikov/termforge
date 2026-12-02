@@ -43,6 +43,16 @@ export function emptyDockLayout(): DockLayout {
   return { placements: new Map(), origins: new Map(), resources: new Map(), trees: new Map(), nextId: 0 };
 }
 
+export function returnPanelsToOrigins(layout: DockLayout): DockLayout {
+  const alreadyNative = layout.trees.size === 0 && layout.nextId === 0 && [...layout.placements].every(([id, placement]) =>
+    placement.mode === 'tiled' && placement.slotId === layout.origins.get(id));
+  if (alreadyNative) return layout;
+
+  const placements = new Map<string, PanelPlacement>();
+  for (const [id, slotId] of layout.origins) placements.set(id, { mode: 'tiled', slotId });
+  return { ...layout, placements, trees: new Map(), nextId: 0 };
+}
+
 export function originStack(id: string): DockStack {
   return { kind: 'stack', id, origin: true, tabs: [], selected: null };
 }
