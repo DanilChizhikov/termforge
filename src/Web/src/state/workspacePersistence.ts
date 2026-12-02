@@ -3,16 +3,21 @@ import { apiClient, type ApiClient } from '../api/client';
 import {
   getWorkspace,
   saveWorkspace,
+  type WindowLayout,
   type WorkspaceEditorDraft,
   type WorkspaceEditorTab,
+  type WorkspaceLayoutState,
   type WorkspaceRestore,
   type WorkspaceSnapshot,
   type WorkspaceWarning,
 } from '../api/workspace';
+import { getCommandHistoryOpen, setCommandHistoryOpen, subscribeCommandHistoryOpen } from './commandHistoryVisibility';
 import { getEditorDrafts, restoreEditorDrafts, subscribeEditorDrafts } from './editorDrafts';
 import { editorFileKey, getEditorFiles, restoreEditorFiles, subscribeEditorFiles } from './editorFiles';
 import { getFilePaths, restoreFilePaths, subscribeFilePaths } from './filePaths';
 import { getSelectedServerId, selectServer, subscribeSelectedServer } from './selectedServer';
+import { getWindowSnapshots, restoreWindowSnapshots, subscribeWindowSnapshots } from './windowSnapshots';
+import { captureDockLayout, restoreDockLayout, workspaceDockStore } from './workspaceDockStore';
 import { getWorkspaceLayout, restoreWorkspaceLayout, subscribeWorkspaceLayout } from './workspaceLayout';
 import { markWorkspaceSaved } from './workspaceSaved';
 import {
@@ -29,11 +34,13 @@ import {
 } from './workspaceTerminals';
 
 export const WORKSPACE_SAVE_DELAY_MS = 1000;
+export const WORKSPACE_SAVE_INTERVAL_MS = 300_000;
 const MAX_REMOTE_PATHS = 200;
 
 export interface WorkspaceAutosaveOptions {
   delayMs?: number;
   client?: ApiClient;
+  periodic?: boolean;
 }
 
 interface AutosaveController {
@@ -90,6 +97,20 @@ export function applyWorkspaceRestore(restore: WorkspaceRestore): void {
   const activeEditor = state.activeEditorTab;
   const activeEditorKey = activeEditor === null ? null : editorFileKey(activeEditor.connectionId, activeEditor.path);
   restoreEditorFiles(editorFiles, activeEditorKey);
+  const terminalKeys = new Set(state.terminalTabs.map((tab) => tab.key));
+  const editorKeys = new Set(editorFiles.map((file) => editorFileKey(file.connectionId, file.path)));
+  const historyOpen = state.windowLayout?.commandHistoryOpen ?? true;
+  setCommandHistoryOpen(historyOpen);
+  restoreDockLayout(state.windowLayout, ({ id }) => {
+    if (id.startsWith('terminal-')) return terminalKeys.has(id);
+    if (id.includes(':')) return editorKeys.has(id);
+    return id !== 'command-history' || (terminalKeys.size > 0 && historyOpen);
+  });
+  const { snapshots, activeSnapshotId } = state;
+  restoreWindowSnapshots({
+    ...(snapshots === undefined ? {} : { snapshots }),
+    ...(activeSnapshotId === undefined ? {} : { activeSnapshotId }),
+  });
   setWarning(restore.warning);
 }
 
@@ -118,35 +139,55 @@ function currentTerminals() {
   return getTerminalTabsSnapshot();
 }
 
-export function buildWorkspaceSnapshot(): WorkspaceSnapshot {
+function captureWorkspaceLayoutState(): WorkspaceLayoutState {
   const terminals = currentTerminals();
   const filePaths = getFilePaths();
   const layout = getWorkspaceLayout();
   const editor = getEditorFiles();
-  const drafts = getEditorDrafts();
   const editorTabs: WorkspaceEditorTab[] = editor.files.map((file) => ({ connectionId: file.connectionId, path: file.path }));
   const activeFile = editor.files.find((file) => file.key === editor.activeKey) ?? null;
+  return {
+    selectedConnectionId: getSelectedServerId(),
+    activeView: getActiveWorkspaceTab(),
+    terminalTabs: [...terminals.tabs],
+    activeTerminalKey: terminals.activeKey,
+    localPath: filePaths.localPath,
+    remotePaths: [...filePaths.remotePaths]
+      .map(([connectionId, path]) => ({ connectionId, path }))
+      .slice(-MAX_REMOTE_PATHS),
+    panelLayouts: [...layout.layouts].map(([groupId, sizes]) => ({ groupId, sizes: { ...sizes } })),
+    collapsedPanels: [...layout.collapsed],
+    editorTabs,
+    activeEditorTab: activeFile === null ? null : { connectionId: activeFile.connectionId, path: activeFile.path },
+  };
+}
+
+function captureLiveWindowLayout(): WindowLayout {
+  return { ...captureDockLayout(), commandHistoryOpen: getCommandHistoryOpen() };
+}
+
+export function captureWindowLayout(): WindowLayout {
+  return { ...captureLiveWindowLayout(), workspace: captureWorkspaceLayoutState() };
+}
+
+export function buildWorkspaceSnapshot(): WorkspaceSnapshot {
+  const state = captureWorkspaceLayoutState();
+  const catalog = getWindowSnapshots();
+  const windowLayout = captureLiveWindowLayout();
+  const hasWindowLayout = catalog.snapshots !== undefined || windowLayout.placements.length > 0;
+  const drafts = getEditorDrafts();
   const editorDrafts: WorkspaceEditorDraft[] = [];
-  for (const file of editor.files) {
-    const draft = drafts.get(file.key);
+  for (const file of state.editorTabs) {
+    const draft = drafts.get(editorFileKey(file.connectionId, file.path));
     if (draft !== undefined) {
       editorDrafts.push({ connectionId: file.connectionId, path: file.path, content: draft.content, baseVersion: draft.baseVersion });
     }
   }
   return {
     state: {
-      selectedConnectionId: getSelectedServerId(),
-      activeView: getActiveWorkspaceTab(),
-      terminalTabs: [...terminals.tabs],
-      activeTerminalKey: terminals.activeKey,
-      localPath: filePaths.localPath,
-      remotePaths: [...filePaths.remotePaths]
-        .map(([connectionId, path]) => ({ connectionId, path }))
-        .slice(-MAX_REMOTE_PATHS),
-      panelLayouts: [...layout.layouts].map(([groupId, sizes]) => ({ groupId, sizes: { ...sizes } })),
-      collapsedPanels: [...layout.collapsed],
-      editorTabs,
-      activeEditorTab: activeFile === null ? null : { connectionId: activeFile.connectionId, path: activeFile.path },
+      ...state,
+      ...catalog,
+      ...(hasWindowLayout ? { windowLayout } : {}),
     },
     drafts: editorDrafts,
   };
@@ -156,10 +197,39 @@ export function startWorkspaceAutosave(options: WorkspaceAutosaveOptions = {}): 
   const delayMs = options.delayMs ?? WORKSPACE_SAVE_DELAY_MS;
   const client = options.client ?? apiClient;
   let timer: ReturnType<typeof setTimeout> | null = null;
-  let lastSaved = JSON.stringify(buildWorkspaceSnapshot());
+  const initial = buildWorkspaceSnapshot();
+  let lastSaved = JSON.stringify(initial);
+  let lastSavedCatalog = JSON.stringify(initial.state.snapshots);
+  let lastSavedActiveId = initial.state.activeSnapshotId;
   let pending: Promise<void> = Promise.resolve();
 
-  const flush = (): Promise<void> => {
+  const enqueueSave = (force: boolean): Promise<void> => {
+    const snapshot = buildWorkspaceSnapshot();
+    const serialized = JSON.stringify(snapshot);
+    const { snapshots, activeSnapshotId, ...state } = snapshot.state;
+    const catalog = JSON.stringify(snapshots);
+    const saving = pending.then(async () => {
+      if (!force && serialized === lastSaved) return;
+      const catalogChanged = snapshots !== undefined && catalog !== lastSavedCatalog;
+      const activeChanged = activeSnapshotId !== undefined && activeSnapshotId !== lastSavedActiveId;
+      await saveWorkspace({
+        state: {
+          ...state,
+          ...(catalogChanged ? { snapshots } : {}),
+          ...(activeChanged ? { activeSnapshotId } : {}),
+        },
+        drafts: snapshot.drafts,
+      }, client);
+      lastSaved = serialized;
+      lastSavedCatalog = catalog;
+      lastSavedActiveId = activeSnapshotId;
+      markWorkspaceSaved(new Date());
+    });
+    pending = saving.catch(() => undefined);
+    return saving;
+  };
+
+  const flush = (force = false): Promise<void> => {
     if (timer !== null) {
       clearTimeout(timer);
       timer = null;
@@ -167,18 +237,7 @@ export function startWorkspaceAutosave(options: WorkspaceAutosaveOptions = {}): 
     if (autosavePaused) {
       return pending;
     }
-    const snapshot = buildWorkspaceSnapshot();
-    const serialized = JSON.stringify(snapshot);
-    if (serialized === lastSaved) {
-      return pending;
-    }
-    pending = pending
-      .then(() => saveWorkspace(snapshot, client))
-      .then(() => {
-        lastSaved = serialized;
-        markWorkspaceSaved(new Date());
-      })
-      .catch(() => undefined);
+    void enqueueSave(force);
     return pending;
   };
 
@@ -190,6 +249,9 @@ export function startWorkspaceAutosave(options: WorkspaceAutosaveOptions = {}): 
   };
 
   const flushOnHide = () => void flush();
+  const interval = options.periodic === true
+    ? setInterval(() => void flush(true), WORKSPACE_SAVE_INTERVAL_MS)
+    : undefined;
   const unsubscribers = [
     subscribeSelectedServer(schedule),
     subscribeWorkspaceTab(schedule),
@@ -198,6 +260,9 @@ export function startWorkspaceAutosave(options: WorkspaceAutosaveOptions = {}): 
     subscribeTerminalTabs(schedule),
     subscribeEditorFiles(schedule),
     subscribeEditorDrafts(schedule),
+    workspaceDockStore.subscribe(schedule),
+    subscribeWindowSnapshots(schedule),
+    subscribeCommandHistoryOpen(schedule),
   ];
   window.addEventListener('pagehide', flushOnHide);
   const flushStrict = (): Promise<void> => {
@@ -208,14 +273,7 @@ export function startWorkspaceAutosave(options: WorkspaceAutosaveOptions = {}): 
       clearTimeout(timer);
       timer = null;
     }
-    const snapshot = buildWorkspaceSnapshot();
-    const serialized = JSON.stringify(snapshot);
-    const saving = pending.then(() => saveWorkspace(snapshot, client)).then(() => {
-      lastSaved = serialized;
-      markWorkspaceSaved(new Date());
-    });
-    pending = saving.catch(() => undefined);
-    return saving;
+    return enqueueSave(true);
   };
   const controller: AutosaveController = { flush, flushStrict };
   autosave = controller;
@@ -226,6 +284,7 @@ export function startWorkspaceAutosave(options: WorkspaceAutosaveOptions = {}): 
       timer = null;
     }
     unsubscribers.forEach((unsubscribe) => unsubscribe());
+    if (interval !== undefined) clearInterval(interval);
     window.removeEventListener('pagehide', flushOnHide);
     if (autosave === controller) {
       autosave = null;

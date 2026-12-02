@@ -1,26 +1,22 @@
+using System.Text.Json.Serialization;
+
 namespace DTech.Core.Workspace;
 
-public sealed record WorkspaceState
+public sealed record WorkspaceState : WorkspaceLayoutState
 {
     public static WorkspaceState Empty { get; } = new();
 
-    public Guid? SelectedConnectionId { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public WindowLayout? WindowLayout { get; init; }
 
-    public string? ActiveView { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<WindowSnapshot>? Snapshots { get; init; }
 
-    public IReadOnlyList<WorkspaceTerminalTab> TerminalTabs { get; init; } = [];
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ActiveSnapshotId { get; init; }
 
-    public string? ActiveTerminalKey { get; init; }
-
-    public string? LocalPath { get; init; }
-
-    public IReadOnlyList<WorkspaceRemotePath> RemotePaths { get; init; } = [];
-
-    public IReadOnlyList<WorkspacePanelLayout> PanelLayouts { get; init; } = [];
-
-    public IReadOnlyList<string> CollapsedPanels { get; init; } = [];
-
-    public IReadOnlyList<WorkspaceEditorTab> EditorTabs { get; init; } = [];
-
-    public WorkspaceEditorTab? ActiveEditorTab { get; init; }
+    public WorkspaceState WithoutWindowState()
+    {
+        return this with { WindowLayout = null, Snapshots = null, ActiveSnapshotId = null };
+    }
 }

@@ -84,7 +84,7 @@ export function ContainerShellPanel({ connectionId, container, onClose }: Contai
 
   return (
     <>
-      <MovablePanel id={DOCKER_SHELL_PANEL_ID} title={`Shell · ${container}`} Icon={TerminalIcon} onClose={requestClose}>
+      <MovablePanel id={DOCKER_SHELL_PANEL_ID} title={`Shell · ${container}`} Icon={TerminalIcon} onClose={requestClose} resource={{ connectionId, resourceId: container }}>
         {content}
       </MovablePanel>
       {closing ? <TerminalCloseDialog title={container} onCancel={() => setClosing(false)} onConfirm={onClose} /> : null}

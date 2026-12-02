@@ -24,7 +24,23 @@ public sealed class WorkspaceStateReader(WorkspaceStateUpgrader upgrader)
             return UnsupportedVersion(document.SchemaVersion);
         }
 
-        var state = Deserialize(upgraded);
+        return ReadState(upgraded);
+    }
+
+    internal static WorkspaceState? ReadCurrent(StoredWorkspaceDocument? document)
+    {
+        if (document is null || document.SchemaVersion != WorkspaceStateSchema.CurrentVersion)
+        {
+            return null;
+        }
+
+        var parsed = Parse(document.Json);
+        return parsed is null ? null : ReadState(parsed).State;
+    }
+
+    private static WorkspaceStateReadResult ReadState(JsonObject document)
+    {
+        var state = Deserialize(document);
         if (WorkspaceStateValidator.Validate(state) is not null)
         {
             return Corrupted();

@@ -149,7 +149,8 @@ public static class SettingsDocumentValidator
             return null;
         }
 
-        var invalid = WorkspaceStateValidator.Validate(workspace);
+        var portableState = workspace.WithoutWindowState();
+        var invalid = WorkspaceStateValidator.Validate(portableState);
         return invalid is null ? null : $"The workspace layout is invalid: {invalid.Message}";
     }
 

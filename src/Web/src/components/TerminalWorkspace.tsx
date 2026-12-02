@@ -1,5 +1,6 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { closeTerminal, type TerminalSize } from '../api/terminals';
+import { useCommandHistoryOpen } from '../state/commandHistoryVisibility';
 import { useConnectionName } from '../state/connections';
 import { useSelectedServerId } from '../state/selectedServer';
 import {
@@ -73,7 +74,7 @@ export function TerminalWorkspace() {
   const [activeKey, setActiveKey] = useState<string | null>(restored.activeKey);
   const [pendingClose, setPendingClose] = useState<string | null>(null);
   const visibleKey = tabs.some((tab) => tab.key === activeKey) ? activeKey : (tabs[0]?.key ?? null);
-  const [historyOpen, setHistoryOpen] = useState(true);
+  const [historyOpen, setHistoryOpen] = useCommandHistoryOpen(panels?.persistent === true);
   const [historyVersion, setHistoryVersion] = useState(0);
   const [recordingKeys, setRecordingKeys] = useState<ReadonlySet<string>>(() => new Set());
   const [sizes, setSizes] = useState<ReadonlyMap<string, TerminalSize>>(() => new Map());
