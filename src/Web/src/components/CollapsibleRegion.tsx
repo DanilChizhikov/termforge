@@ -8,7 +8,9 @@ export interface CollapsibleRegionProps {
   title: string;
   defaultSize: string;
   minSize: string;
+  hidden?: boolean;
   keepMounted?: boolean;
+  collapseEnabled?: boolean;
   collapsedLayout?: CollapsedLayout;
   children: ReactNode;
 }
@@ -25,7 +27,7 @@ const COLLAPSED_HEADER_SIZE_PX = 28;
 
 const COLLAPSED_RAIL_SIZE_PX = 32;
 
-const COLLAPSED_CONTENT_SIZE_PX = 60;
+export const COLLAPSED_CONTENT_SIZE_PX = 60;
 
 const COLLAPSED_SIZES_PX: Record<CollapsedLayout, number> = {
   header: COLLAPSED_HEADER_SIZE_PX,
@@ -39,8 +41,9 @@ export function useRegionToggleState(): RegionToggleState | null {
   return useContext(RegionToggleContext);
 }
 
-export function RegionToggle() {
-  const region = useContext(RegionToggleContext);
+export function RegionToggle({ state }: { state?: RegionToggleState | null }) {
+  const inherited = useRegionToggleState();
+  const region = state === undefined ? inherited : state;
   if (region === null) {
     return null;
   }
@@ -62,22 +65,29 @@ export function CollapsibleRegion({
   title,
   defaultSize,
   minSize,
+  hidden = false,
   keepMounted = false,
+  collapseEnabled = true,
   collapsedLayout = 'header',
   children,
 }: CollapsibleRegionProps) {
   const panelRef = usePanelRef();
   const revision = useWorkspaceLayoutRevision();
   const applied = useRef(-1);
-  const collapsed = usePanelCollapsed(id);
+  const savedCollapsed = usePanelCollapsed(id);
+  const collapsed = collapseEnabled && savedCollapsed;
 
   useEffect(() => {
+    if (!collapseEnabled) {
+      applied.current = -1;
+      return;
+    }
     const desired = isPanelCollapsed(id);
     const panel = panelRef.current;
     if (desired) panel?.collapse();
     else if (applied.current >= 0 && panel?.isCollapsed()) panel.expand();
     applied.current = revision;
-  }, [id, panelRef, revision]);
+  }, [collapseEnabled, id, panelRef, revision]);
 
   const toggle = () => {
     const panel = panelRef.current;
@@ -91,7 +101,7 @@ export function CollapsibleRegion({
 
   const syncCollapsedState = () => {
     const panel = panelRef.current;
-    if (panel && applied.current === getWorkspaceLayoutRevision()) {
+    if (collapseEnabled && panel && applied.current === getWorkspaceLayoutRevision()) {
       const next = panel.isCollapsed();
       recordPanelCollapsed(id, next);
     }
@@ -106,15 +116,16 @@ export function CollapsibleRegion({
   return (
     <Panel
       id={id}
+      hidden={hidden}
       panelRef={panelRef}
-      collapsible
+      collapsible={collapseEnabled}
       collapsedSize={collapsedSize}
       defaultSize={defaultSize}
       minSize={minSize}
       onResize={syncCollapsedState}
       className="region"
     >
-      <RegionToggleContext.Provider value={toggleState}>
+      <RegionToggleContext.Provider value={collapseEnabled ? toggleState : null}>
         <section aria-label={title} className="region-content">
           {collapsed && isRail ? (
             <header className="region-rail">
