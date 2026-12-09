@@ -2,7 +2,7 @@ import { useId, useRef, useState, type ComponentType, type PointerEvent } from '
 import { getGlobalShortcutAvailability } from '../../keyboard/globalShortcuts';
 import { workspaceShortcutLabels } from '../../keyboard/shortcutLabels';
 import { WORKSPACE_SHORTCUT_CODES } from '../../keyboard/workspaceShortcutCodes';
-import { ChevronDownIcon, CloseIcon, type IconProps } from '../icons/Icons';
+import { ChevronDownIcon, CloseIcon, DockIcon, type IconProps } from '../icons/Icons';
 import { runWorkspacePanelCommand, type WorkspacePanelCommand } from './workspacePanelCommands';
 import { useWorkspacePanels } from './WorkspacePanelProvider';
 
@@ -51,7 +51,9 @@ export function FloatingWindowHeader({ panelId, title, Icon, onMove, onDock, onC
         <Icon />
         <span title={title}>{title}</span>
       </div>
-      <button type="button" className="btn" onClick={onDock}>Dock</button>
+      <button type="button" className="icon-btn" aria-label="Dock" title="Dock" onClick={onDock}>
+        <DockIcon />
+      </button>
       <div
         onBlur={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);

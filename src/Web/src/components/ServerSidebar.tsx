@@ -17,7 +17,9 @@ import {
 } from '../api/connections';
 import { LEGACY_SHORTCUT_KEYS, legacyShortcutLabels } from '../keyboard/shortcutLabels';
 import { reloadConnections, useConnections } from '../state/connections';
+import { WORKSPACE_ROOT } from '../state/dockTarget';
 import { selectServer, useSelectedServerId } from '../state/selectedServer';
+import { recordPanelCollapsed, usePanelCollapsed } from '../state/workspaceLayout';
 import { getTerminalTabsSnapshot, subscribeTerminalTabs } from '../state/workspaceTerminals';
 import { RegionToggle, useRegionToggleState, type RegionToggleState } from './CollapsibleRegion';
 import { EmptyState } from './EmptyState';
@@ -28,6 +30,8 @@ import { ServerRail } from './ServerRail';
 import { ServerRow } from './ServerRow';
 import type { ServerStatus } from './serverStatus';
 import { formatClock } from './timeFormat';
+import { findServersColumn, SERVERS_PANEL_ID } from './workspace/serversColumn';
+import { useWorkspacePanels } from './workspace/WorkspacePanelProvider';
 
 type DialogState = { mode: 'add' } | { mode: 'edit'; connection: SavedConnection } | null;
 
@@ -112,6 +116,16 @@ function useFilterShortcut(region: RegionToggleState | null, collapsed: boolean)
   return filterInputRef;
 }
 
+function useServersToggle(): RegionToggleState | null {
+  const nativeRegion = useRegionToggleState();
+  const panels = useWorkspacePanels();
+  const collapsed = usePanelCollapsed(SERVERS_PANEL_ID);
+  const placement = panels?.placements.get(SERVERS_PANEL_ID);
+  if (placement === undefined || (placement.mode === 'tiled' && placement.slotId === SERVERS_PANEL_ID)) return nativeRegion;
+  if (placement.mode !== 'tiled' || findServersColumn(panels?.trees.get(WORKSPACE_ROOT)) === undefined) return null;
+  return { title: 'Servers', collapsed, toggle: () => recordPanelCollapsed(SERVERS_PANEL_ID, !collapsed) };
+}
+
 export function ServerSidebar() {
   const selectedId = useSelectedServerId();
   const connections = useConnections();
@@ -124,7 +138,7 @@ export function ServerSidebar() {
   const [renamingGroup, setRenamingGroup] = useState<string | null>(null);
   const [filter, setFilter] = useState('');
   const sessionCounts = useSessionCounts();
-  const region = useRegionToggleState();
+  const region = useServersToggle();
   const collapsed = region?.collapsed ?? false;
   const filterInputRef = useFilterShortcut(region, collapsed);
   const shortcut = legacyShortcutLabels('filterServers');
@@ -220,9 +234,9 @@ export function ServerSidebar() {
     void rename(name, typeof value === 'string' ? value : name);
   };
 
-  if (collapsed) {
+  if (region?.collapsed) {
     const allGroups = groupConnections(connections);
-    return <ServerRail groups={allGroups} statuses={statuses} selectedId={selectedId} onSelect={selectServer} />;
+    return <ServerRail groups={allGroups} statuses={statuses} selectedId={selectedId} onSelect={selectServer} region={region} />;
   }
 
   const visibleConnections = filterConnections(connections, filter);
@@ -242,7 +256,7 @@ export function ServerSidebar() {
           >
             <PlusIcon size={15} />
           </button>
-          <RegionToggle />
+          <RegionToggle state={region} />
         </span>
       </div>
       {connections.length === 0 ? null : (

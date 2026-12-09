@@ -76,7 +76,8 @@
   background: var(--surface-chrome);
 }
 
-.workspace-dock-layout[data-dock-collapsed] .workspace-dock-header {
+.workspace-dock-layout[data-dock-collapsed] .workspace-dock-header,
+.workspace-dock-tile[data-dock-collapsed] > .workspace-dock-header {
   display: none;
 }
 

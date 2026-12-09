@@ -12,8 +12,9 @@ import { WorkspaceRestoreNotice } from './components/WorkspaceRestoreNotice';
 import { WorkspaceTabs } from './components/WorkspaceTabs';
 import { ListIcon } from './components/icons/Icons';
 import { MovablePanel } from './components/workspace/MovablePanel';
+import { hasDockedTabs, SERVERS_PANEL_ID } from './components/workspace/serversColumn';
 import { WorkspaceCanvas } from './components/workspace/WorkspaceCanvas';
-import { WorkspacePanelProvider } from './components/workspace/WorkspacePanelProvider';
+import { isPanelAway, useWorkspacePanels, WorkspacePanelProvider } from './components/workspace/WorkspacePanelProvider';
 import { WorkspaceShortcuts } from './components/workspace/WorkspaceShortcuts';
 import { useAnvilPreference } from './state/anvilPreference';
 import { useAppView } from './state/appView';
@@ -25,6 +26,30 @@ const DEFAULT_SIDEBAR_WIDTH = 264;
 function defaultAppLayout(width: number) {
   const servers = Math.min(70, DEFAULT_SIDEBAR_WIDTH / Math.max(1, width) * 100);
   return { servers, main: 100 - servers };
+}
+
+function ServersRegion() {
+  const panels = useWorkspacePanels();
+  const away = isPanelAway(panels?.placements.get(SERVERS_PANEL_ID), SERVERS_PANEL_ID);
+  const hidden = away && !hasDockedTabs(panels?.trees.get(SERVERS_PANEL_ID));
+  return (
+    <>
+      <CollapsibleRegion
+        id={SERVERS_PANEL_ID}
+        title="Servers"
+        defaultSize={`${DEFAULT_SIDEBAR_WIDTH}px`}
+        minSize="200px"
+        hidden={hidden}
+        collapseEnabled={!away}
+        collapsedLayout="content"
+      >
+        <MovablePanel id={SERVERS_PANEL_ID} title="Servers" Icon={ListIcon}>
+          <ServerSidebar />
+        </MovablePanel>
+      </CollapsibleRegion>
+      <Separator hidden={hidden} className="separator separator-vertical" aria-label="Resize panels" />
+    </>
+  );
 }
 
 export function App({ persistWorkspace = false }: { persistWorkspace?: boolean }) {
@@ -44,12 +69,7 @@ export function App({ persistWorkspace = false }: { persistWorkspace?: boolean }
       <WorkspacePanelProvider persistent={persistWorkspace} anvilEnabled={anvilEnabled}>
         <WorkspaceCanvas hidden={view !== 'workspace'}>
           <Group orientation="horizontal" id="app-layout" className="group" {...layout}>
-            <CollapsibleRegion id="servers" title="Servers" defaultSize={`${DEFAULT_SIDEBAR_WIDTH}px`} minSize="200px" collapsedLayout="content">
-              <MovablePanel id="servers" title="Servers" Icon={ListIcon}>
-                <ServerSidebar />
-              </MovablePanel>
-            </CollapsibleRegion>
-            <Separator className="separator separator-vertical" aria-label="Resize panels" />
+            <ServersRegion />
             <Panel id="main" minSize="30%">
               <WorkspaceTabs />
             </Panel>
