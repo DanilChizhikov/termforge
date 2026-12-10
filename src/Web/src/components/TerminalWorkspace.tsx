@@ -1,5 +1,6 @@
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { closeTerminal, type TerminalSize } from '../api/terminals';
+import { useCommandHistoryOpen } from '../state/commandHistoryVisibility';
 import { useConnectionName } from '../state/connections';
 import { useSelectedServerId } from '../state/selectedServer';
 import {
@@ -9,15 +10,19 @@ import {
   terminalTabsReducer,
   type TerminalTab,
 } from '../state/terminalTabs';
-import { getRestoredTerminals, markRestoredTerminalsUsed, publishTerminalTabs } from '../state/workspaceTerminals';
+import { getRestoredTerminals, markRestoredTerminalsUsed, publishTerminalTabs, registerTerminalReplacement } from '../state/workspaceTerminals';
 import { EmptyState } from './EmptyState';
-import { CloseIcon, ListIcon, PlusIcon, RefreshIcon } from './icons/Icons';
+import { CloseIcon, ListIcon, PlusIcon, RefreshIcon, TerminalIcon } from './icons/Icons';
 import { CommandHistoryPanel } from './CommandHistoryPanel';
 import { RegionToggle } from './CollapsibleRegion';
 import { ReconnectBar } from './ReconnectBar';
+import { TerminalCloseDialog } from './TerminalCloseDialog';
 import { TerminalMetaBar } from './TerminalMetaBar';
 import { TerminalReadOnlyBanner } from './TerminalReadOnlyBanner';
 import { TerminalView, type TerminalHandle } from './TerminalView';
+import { MovablePanel } from './workspace/MovablePanel';
+import { useDockTab } from './workspace/useDockTab';
+import { isPanelAway, useWorkspacePanels } from './workspace/WorkspacePanelProvider';
 
 const STATE_LABELS = {
   connecting: 'connecting',
@@ -61,18 +66,43 @@ function terminalTabClassName(tab: TerminalTab, active: boolean): string {
 }
 
 export function TerminalWorkspace() {
+  const panels = useWorkspacePanels();
+  const dockTab = useDockTab();
   const selectedServerId = useSelectedServerId();
   const [restored] = useState(getRestoredTerminals);
   const [tabs, dispatch] = useReducer(terminalTabsReducer, restored.tabs);
   const [activeKey, setActiveKey] = useState<string | null>(restored.activeKey);
+  const [pendingClose, setPendingClose] = useState<string | null>(null);
   const visibleKey = tabs.some((tab) => tab.key === activeKey) ? activeKey : (tabs[0]?.key ?? null);
-  const [historyOpen, setHistoryOpen] = useState(true);
+  const [historyOpen, setHistoryOpen] = useCommandHistoryOpen(panels?.persistent === true);
   const [historyVersion, setHistoryVersion] = useState(0);
   const [recordingKeys, setRecordingKeys] = useState<ReadonlySet<string>>(() => new Set());
   const [sizes, setSizes] = useState<ReadonlyMap<string, TerminalSize>>(() => new Map());
   const selectedServerName = useConnectionName(selectedServerId);
   const handles = useRef(new Map<string, TerminalHandle>());
   const visibleTab = tabs.find((tab) => tab.key === visibleKey) ?? null;
+  const closingTab = tabs.find((tab) => tab.key === pendingClose) ?? null;
+
+  useLayoutEffect(() => registerTerminalReplacement((incoming) => {
+    const current = new Map(tabs.map((tab) => [tab.key, tab]));
+    const retained = new Set<string>();
+    const next = incoming.tabs.map((tab) => {
+      const existing = current.get(tab.key);
+      if (existing?.connectionId !== tab.connectionId) return tab;
+      retained.add(tab.key);
+      return existing;
+    });
+    for (const tab of tabs) {
+      if (!retained.has(tab.key) && tab.session !== null) {
+        void closeTerminal(tab.session.id).catch(() => undefined);
+      }
+    }
+    setRecordingKeys((keys) => new Set([...keys].filter((key) => retained.has(key))));
+    setSizes((currentSizes) => new Map([...currentSizes].filter(([key]) => retained.has(key))));
+    setPendingClose(null);
+    dispatch({ type: 'replace', tabs: next });
+    setActiveKey(incoming.activeKey);
+  }), [tabs]);
 
   useEffect(() => {
     markRestoredTerminalsUsed();
@@ -145,6 +175,15 @@ export function TerminalWorkspace() {
       closeTerminal(tab.session.id).catch(() => undefined);
     }
     dispatch({ type: 'remove', key: tab.key });
+    setPendingClose((current) => current === tab.key ? null : current);
+  };
+
+  const requestCloseTab = (tab: TerminalTab) => {
+    if (tab.session !== null && tab.state !== 'disconnected') {
+      setPendingClose(tab.key);
+    } else {
+      closeTab(tab);
+    }
   };
 
   return (
@@ -165,6 +204,7 @@ export function TerminalWorkspace() {
                         aria-selected={tab.key === visibleKey}
                         aria-controls={`panel-${tab.key}`}
                         className="terminal-tab-button"
+                        {...dockTab(tab.key)}
                         onClick={() => setActiveKey(tab.key)}
                       >
                         <span className={`status-dot status-dot-sm ${stateDot(tab)}`} aria-hidden="true" />
@@ -182,7 +222,10 @@ export function TerminalWorkspace() {
                         type="button"
                         className="icon-btn icon-btn-sm"
                         aria-label={`Close ${tabLabel(tab)}`}
-                        onClick={() => closeTab(tab)}
+                        onClick={() => {
+                          if (panels?.placements.get(tab.key)?.mode === 'floating') requestCloseTab(tab);
+                          else closeTab(tab);
+                        }}
                       >
                         <CloseIcon size={12} />
                       </button>
@@ -215,13 +258,15 @@ export function TerminalWorkspace() {
       {tabs.length === 0 ? <EmptyState message="No terminal sessions. Connect to a server to open one." /> : null}
       <div className="terminal-body">
       <div className="terminal-stack">
-      {tabs.map((tab) => (
+      {tabs.map((tab) => {
+        const selected = tab.key === visibleKey;
+        const active = selected || isPanelAway(panels?.placements.get(tab.key), tab.key);
+        const content = (
         <div
-          key={tab.key}
           role="tabpanel"
           id={`panel-${tab.key}`}
           aria-labelledby={`tab-${tab.key}`}
-          hidden={tab.key !== visibleKey}
+          hidden={!active}
           className="terminal-panel"
         >
           <TerminalReadOnlyBanner connectionId={tab.connectionId} />
@@ -261,7 +306,7 @@ export function TerminalWorkspace() {
           {tab.restored ? null : (
           <TerminalView
             connectionId={tab.connectionId}
-            active={tab.key === visibleKey}
+            active={active}
             generation={tab.generation}
             reconnect={tab.reconnecting}
             handleRef={registerHandle(tab.key)}
@@ -272,19 +317,34 @@ export function TerminalWorkspace() {
           />
           )}
         </div>
-      ))}
+        );
+        return (
+          <MovablePanel key={`${tab.key}:${tab.connectionId}`} id={tab.key} title={tabLabel(tab)} Icon={TerminalIcon} active={selected} onClose={() => requestCloseTab(tab)}>
+            {content}
+          </MovablePanel>
+        );
+      })}
       </div>
       {historyOpen && visibleTab !== null ? (
-        <CommandHistoryPanel
-          connectionId={visibleTab.connectionId}
-          connectionName={visibleTab.session?.connectionName ?? 'server'}
-          terminalId={visibleTab.state === 'connected' ? visibleTab.session?.id ?? null : null}
-          version={historyVersion}
-          onInsert={insertIntoActiveTerminal}
-          onCollapse={() => setHistoryOpen(false)}
-        />
+        <MovablePanel id="command-history" title="Command history" Icon={ListIcon} onClose={() => setHistoryOpen(false)}>
+          <CommandHistoryPanel
+            connectionId={visibleTab.connectionId}
+            connectionName={visibleTab.session?.connectionName ?? 'server'}
+            terminalId={visibleTab.state === 'connected' ? visibleTab.session?.id ?? null : null}
+            version={historyVersion}
+            onInsert={insertIntoActiveTerminal}
+            onCollapse={() => setHistoryOpen(false)}
+          />
+        </MovablePanel>
       ) : null}
       </div>
+      {closingTab === null ? null : (
+        <TerminalCloseDialog
+          title={tabLabel(closingTab)}
+          onCancel={() => setPendingClose(null)}
+          onConfirm={() => closeTab(closingTab)}
+        />
+      )}
     </div>
   );
 }

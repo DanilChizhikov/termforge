@@ -13,14 +13,12 @@ import { isConfirmationSkipped, setConfirmationSkipped } from '../../state/docke
 import { EmptyState } from '../EmptyState';
 import { BulkActionBar, type BulkActionButton } from './BulkActionBar';
 import { ConfirmDockerAction } from './ConfirmDockerAction';
-import { ContainerLogs } from './ContainerLogs';
-import { ContainerShellPanel } from './ContainerShellPanel';
+import type { DockerDetail, DockerDetailUpdate } from '../../state/dockerDetails';
 import { ContainerTable, type PendingDockerAction } from './ContainerTable';
 import {
   ACTION_LABELS,
   ACTION_PAST_TENSE,
   availableActions,
-  canOpenShell,
   COMPOSE_ACTION_LABELS,
   COMPOSE_ACTION_PAST_TENSE,
   isRunning,
@@ -37,9 +35,9 @@ export interface ContainersPanelProps {
   filter: ContainerFilter;
   readOnly: boolean;
   onChanged: () => void;
+  panel: DockerDetail | null;
+  setPanel: (next: DockerDetailUpdate) => void;
 }
-
-type DetailPanel = { kind: 'logs'; container: string } | { kind: 'shell'; container: string } | null;
 
 interface PendingBulkAction {
   action: ContainerAction;
@@ -73,8 +71,7 @@ const COMPOSE_CONSEQUENCES: Record<ComposeAction, string> = {
     'The project is taken down with docker compose down and started again with up -d from its compose files. Containers are recreated; data outside volumes is lost.',
 };
 
-export function ContainersPanel({ serverId, overview, filter, readOnly, onChanged }: ContainersPanelProps) {
-  const [panel, setPanel] = useState<DetailPanel>(null);
+export function ContainersPanel({ serverId, overview, filter, readOnly, onChanged, panel, setPanel }: ContainersPanelProps) {
   const [pending, setPending] = useState<PendingDockerAction | null>(null);
   const [pendingBulk, setPendingBulk] = useState<PendingBulkAction | null>(null);
   const [busyContainers, setBusyContainers] = useState<ReadonlySet<string>>(NO_CONTAINERS);
@@ -91,14 +88,14 @@ export function ContainersPanel({ serverId, overview, filter, readOnly, onChange
         .then(() => {
           setNotice({ tone: 'ok', message: `${ACTION_PAST_TENSE[action]} ${container}. Recorded in the journal.` });
           if (action === 'remove') {
-            setPanel((current) => (current?.container === container ? null : current));
+            setPanel((current) => current?.connectionId === serverId && current.container === container ? null : current);
           }
           onChanged();
         })
         .catch((failure: unknown) => setNotice({ tone: 'danger', message: describeError(failure) }))
         .finally(() => setBusyContainers(NO_CONTAINERS));
     },
-    [serverId, onChanged],
+    [serverId, onChanged, setPanel],
   );
 
   const containers = overview.containers;
@@ -119,14 +116,14 @@ export function ContainersPanel({ serverId, overview, filter, readOnly, onChange
           const wording = { pastTense: ACTION_PAST_TENSE[action], one: 'container', many: 'containers' };
           setNotice(describeBulkOutcome(outcome, wording));
           if (action === 'remove') {
-            setPanel((current) => (current !== null && outcome.succeeded.includes(current.container) ? null : current));
+            setPanel((current) => current?.connectionId === serverId && outcome.succeeded.includes(current.container) ? null : current);
           }
           clearSelection();
           onChanged();
         })
         .finally(() => setBusyContainers(NO_CONTAINERS));
     },
-    [serverId, onChanged, clearSelection],
+    [serverId, onChanged, clearSelection, setPanel],
   );
 
   const requestBulk = (action: ContainerAction) => {
@@ -205,7 +202,6 @@ export function ContainersPanel({ serverId, overview, filter, readOnly, onChange
     const ariaLabel = `${ACTION_LABELS[action]} ${countOf(count, 'selected container', 'selected containers')}`;
     return [{ action, label: `${ACTION_LABELS[action]} ${count}`, ariaLabel, confirms: ACTIONS_REQUIRING_CONFIRMATION.has(action) }];
   });
-  const panelContainer = containers.find((container) => container.name === panel?.container) ?? null;
 
   return (
     <>
@@ -255,8 +251,8 @@ export function ContainersPanel({ serverId, overview, filter, readOnly, onChange
               />
             ) : null
           }
-          onLogs={(container) => setPanel({ kind: 'logs', container: container.name })}
-          onShell={(container) => setPanel({ kind: 'shell', container: container.name })}
+          onLogs={(container) => setPanel({ kind: 'logs', connectionId: serverId, container: container.name, restored: false })}
+          onShell={(container) => setPanel({ kind: 'shell', connectionId: serverId, container: container.name, restored: false })}
           onAction={requestAction}
           onComposeAction={(project, action) => {
             setPendingBulk(null);
@@ -266,19 +262,6 @@ export function ContainersPanel({ serverId, overview, filter, readOnly, onChange
       ) : (
         <EmptyState message={containers.length === 0 ? 'No containers on this server.' : 'No containers match the filter.'} />
       )}
-      {panel?.kind === 'logs' ? (
-        <ContainerLogs
-          key={panel.container}
-          connectionId={serverId}
-          container={panel.container}
-          canOpenShell={panelContainer !== null && canOpenShell(panelContainer)}
-          onOpenShell={() => setPanel({ kind: 'shell', container: panel.container })}
-          onClose={() => setPanel(null)}
-        />
-      ) : null}
-      {panel?.kind === 'shell' ? (
-        <ContainerShellPanel key={panel.container} connectionId={serverId} container={panel.container} onClose={() => setPanel(null)} />
-      ) : null}
     </>
   );
 }

@@ -14,6 +14,7 @@ import './styles/settings.css';
 import './styles/recording.css';
 import './styles/exit.css';
 import './styles/network.css';
+import './styles/floating.css';
 
 const container = document.getElementById('root');
 if (container === null) {
@@ -25,7 +26,7 @@ const root = createRoot(container);
 function renderApp(): void {
   root.render(
     <StrictMode>
-      <App />
+      <App persistWorkspace />
     </StrictMode>,
   );
 }
@@ -34,7 +35,7 @@ async function start(): Promise<void> {
   const [, restored] = await Promise.all([loadTerminalFont().catch(() => undefined), restoreWorkspace()]);
   renderApp();
   if (restored) {
-    startWorkspaceAutosave();
+    startWorkspaceAutosave({ periodic: true });
   }
 }
 

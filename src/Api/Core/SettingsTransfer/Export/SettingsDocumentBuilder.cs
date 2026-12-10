@@ -76,7 +76,7 @@ public sealed class SettingsDocumentBuilder
     private async Task<WorkspaceState> ExportWorkspaceAsync(CancellationToken cancellationToken)
     {
         var restore = await _workspaceLoader.LoadAsync(cancellationToken);
-        return restore.Snapshot.State;
+        return restore.Snapshot.State.WithoutWindowState();
     }
 
     private async Task<List<ExportedPinnedCommand>> ExportPinnedCommandsAsync(IReadOnlyList<SavedConnection> connections, CancellationToken cancellationToken)

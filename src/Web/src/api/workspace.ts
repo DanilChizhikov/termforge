@@ -1,5 +1,6 @@
 import { apiClient, type ApiClient } from './client';
 import type { FileVersion } from './editor';
+import type { DockNode, PanelPlacement } from '../state/workspaceDocking';
 
 export interface WorkspaceTerminalTab {
   key: string;
@@ -22,7 +23,7 @@ export interface WorkspaceEditorTab {
   path: string;
 }
 
-export interface WorkspaceState {
+export interface WorkspaceLayoutState {
   selectedConnectionId: string | null;
   activeView: string | null;
   terminalTabs: WorkspaceTerminalTab[];
@@ -35,6 +36,49 @@ export interface WorkspaceState {
   activeEditorTab: WorkspaceEditorTab | null;
 }
 
+export interface WindowPanelResource {
+  connectionId: string;
+  resourceId: string;
+}
+
+export interface WindowPanel {
+  id: string;
+  originSlotId: string;
+  placement: PanelPlacement;
+  resource?: WindowPanelResource;
+}
+
+export interface WorkspaceFilePaneLocation {
+  source: string | null;
+  path: string | null;
+}
+
+export interface WorkspaceFilePanes {
+  left: WorkspaceFilePaneLocation;
+  right: WorkspaceFilePaneLocation;
+}
+
+export interface WindowLayout {
+  placements: WindowPanel[];
+  trees: { originId: string; root: DockNode }[];
+  nextId: number;
+  workspace?: WorkspaceLayoutState;
+  commandHistoryOpen?: boolean;
+  filePanes?: WorkspaceFilePanes;
+}
+
+export interface WindowSnapshot {
+  id: string;
+  name: string;
+  layout: WindowLayout;
+}
+
+export interface WorkspaceState extends WorkspaceLayoutState {
+  windowLayout?: WindowLayout;
+  snapshots?: WindowSnapshot[];
+  activeSnapshotId?: string;
+}
+
 export interface WorkspaceEditorDraft {
   connectionId: string;
   path: string;
@@ -45,6 +89,7 @@ export interface WorkspaceEditorDraft {
 export interface WorkspaceSnapshot {
   state: WorkspaceState;
   drafts: WorkspaceEditorDraft[];
+  restoredSnapshotId?: string;
 }
 
 export interface WorkspaceWarning {

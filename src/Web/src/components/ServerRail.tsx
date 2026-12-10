@@ -1,5 +1,5 @@
 import type { SavedConnection } from '../api/connections';
-import { RegionToggle } from './CollapsibleRegion';
+import { RegionToggle, type RegionToggleState } from './CollapsibleRegion';
 import { serverInitials } from './serverInitials';
 import { describeServerStatus, type ServerStatus } from './serverStatus';
 import { statusDotClass } from './statusTone';
@@ -9,6 +9,7 @@ export interface ServerRailProps {
   statuses: Readonly<Record<string, ServerStatus>>;
   selectedId: string | null;
   onSelect: (connectionId: string) => void;
+  region: RegionToggleState;
 }
 
 function describeRailButton(connection: SavedConnection, status: ServerStatus | null): string {
@@ -20,11 +21,11 @@ function describeRailButton(connection: SavedConnection, status: ServerStatus | 
   return parts.join(', ');
 }
 
-export function ServerRail({ groups, statuses, selectedId, onSelect }: ServerRailProps) {
+export function ServerRail({ groups, statuses, selectedId, onSelect, region }: ServerRailProps) {
   const entries = [...groups.entries()];
   return (
     <nav className="server-rail" aria-label="Servers, collapsed">
-      <RegionToggle />
+      <RegionToggle state={region} />
       {entries.map(([group, connections], groupIndex) => (
         <div key={group} className="server-rail-group">
           {groupIndex === 0 ? null : <span className="server-rail-separator" aria-hidden="true" />}

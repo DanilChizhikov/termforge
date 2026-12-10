@@ -1,9 +1,14 @@
 import { useEffect } from 'react';
+import { requestEditorFileClose } from '../../state/editorClose';
 import { useEditorFiles } from '../../state/editorFiles';
 import { EmptyState } from '../EmptyState';
+import { FileIcon } from '../icons/Icons';
+import { MovablePanel } from '../workspace/MovablePanel';
+import { isPanelAway, useWorkspacePanels } from '../workspace/WorkspacePanelProvider';
 import { EditorDocumentView } from './EditorDocumentView';
 
 export function EditorWorkspace() {
+  const panels = useWorkspacePanels();
   const { files, activeKey } = useEditorFiles();
   const hasUnsaved = files.some((file) => file.dirty);
 
@@ -25,16 +30,17 @@ export function EditorWorkspace() {
   return (
     <div className="editor-workspace">
       {files.map((file) => (
-        <div
-          key={file.key}
-          role="tabpanel"
-          id={`panel-${file.key}`}
-          aria-labelledby={`tab-${file.key}`}
-          hidden={file.key !== activeKey}
-          className="editor-panel"
-        >
-          <EditorDocumentView file={file} />
-        </div>
+        <MovablePanel key={file.key} id={file.key} title={file.name} Icon={FileIcon} active={file.key === activeKey} onClose={() => requestEditorFileClose(file.key)}>
+          <div
+            role="tabpanel"
+            id={`panel-${file.key}`}
+            aria-labelledby={`tab-${file.key}`}
+            hidden={file.key !== activeKey && !isPanelAway(panels?.placements.get(file.key), file.key)}
+            className="editor-panel"
+          >
+            <EditorDocumentView file={file} />
+          </div>
+        </MovablePanel>
       ))}
     </div>
   );

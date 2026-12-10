@@ -29,6 +29,6 @@ public sealed class WorkspaceConnectionFilter(ISavedConnectionRepository reposit
             ActiveEditorTab = activeEditorTab,
         };
         var drafts = snapshot.Drafts.Where(draft => known.Contains(draft.ConnectionId)).ToList();
-        return new WorkspaceSnapshot(filteredState, drafts);
+        return snapshot with { State = filteredState, Drafts = drafts };
     }
 }

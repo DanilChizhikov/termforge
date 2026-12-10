@@ -8,12 +8,15 @@ import { getFilePaths, setLocalPath, setRemotePath } from '../state/filePaths';
 import { getSelectedServerId } from '../state/selectedServer';
 import { requestTransfers, useTransfersState } from '../state/transfers';
 import { openEditorFile } from '../state/editorFiles';
+import { changeWorkspaceFilePane, useWorkspaceFilePanes } from '../state/workspaceFilePanes';
+import { useWorkspacePanels } from './workspace/WorkspacePanelProvider';
 import { usePersistentLayout } from '../state/workspaceLayout';
 import { CollapsibleRegion, RegionToggle } from './CollapsibleRegion';
 import { EmptyState } from './EmptyState';
 import { FilePane } from './FilePane';
 import type { FilePaneTransfer } from './filePaneTransfer';
-import { ArrowLeftIcon, ArrowRightIcon } from './icons/Icons';
+import { ArrowLeftIcon, ArrowRightIcon, FolderIcon } from './icons/Icons';
+import { MovablePanel } from './workspace/MovablePanel';
 
 export interface BrowserLocation {
   source: string | null;
@@ -38,18 +41,37 @@ function initialLocation(source: string | null): BrowserLocation {
   return { source, path: source === 'local' ? paths.localPath : paths.remotePaths.get(source ?? '') ?? null };
 }
 
+function defaultDualFileBrowserLayout() {
+  return { 'local-files': 50, 'remote-files': 50 };
+}
+
 export function DualFileBrowser() {
-  const layout = usePersistentLayout('file-panes');
-  const [left, setLeft] = useState(() => initialLocation('local'));
-  const [right, setRight] = useState(() => initialLocation(getSelectedServerId()));
+  const layout = usePersistentLayout('file-panes', defaultDualFileBrowserLayout);
+  const persist = useWorkspacePanels()?.persistent === true;
+  const stored = useWorkspaceFilePanes();
+  const [initial, setInitial] = useState(() => ({
+    left: initialLocation('local'),
+    right: initialLocation(getSelectedServerId()),
+  }));
+  const { left, right } = (persist ? stored : undefined) ?? initial;
+  const update = (side: 'left' | 'right', location: BrowserLocation) => {
+    if (persist) changeWorkspaceFilePane(side, location, initial);
+    else setInitial((current) => ({ ...current, [side]: location }));
+  };
+  const leftTitle = left.source === 'local' ? 'Local' : 'Left files';
+  const rightTitle = right.source === 'local' ? 'Right files' : 'Remote';
   return (
     <Group orientation="horizontal" id="file-panes" className="group" {...layout}>
-      <CollapsibleRegion id="local-files" title={left.source === 'local' ? 'Local' : 'Left files'} defaultSize="50%" minSize="15%" collapsedLayout="rail">
-        <BrowserPane id="left" location={left} target={right} onChange={setLeft} />
+      <CollapsibleRegion id="local-files" title={leftTitle} defaultSize="50%" minSize="15%" collapsedLayout="rail" keepMounted>
+        <MovablePanel id="local-files" title={leftTitle} Icon={FolderIcon}>
+          <BrowserPane id="left" location={left} target={right} onChange={(location) => update('left', location)} />
+        </MovablePanel>
       </CollapsibleRegion>
       <Separator className="separator separator-vertical" aria-label="Resize panels" />
-      <CollapsibleRegion id="remote-files" title={right.source === 'local' ? 'Right files' : 'Remote'} defaultSize="50%" minSize="15%" collapsedLayout="rail">
-        <BrowserPane id="right" location={right} target={left} onChange={setRight} />
+      <CollapsibleRegion id="remote-files" title={rightTitle} defaultSize="50%" minSize="15%" collapsedLayout="rail" keepMounted>
+        <MovablePanel id="remote-files" title={rightTitle} Icon={FolderIcon}>
+          <BrowserPane id="right" location={right} target={left} onChange={(location) => update('right', location)} />
+        </MovablePanel>
       </CollapsibleRegion>
     </Group>
   );

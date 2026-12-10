@@ -1,5 +1,5 @@
 import type { WorkspaceTerminalTab } from '../api/workspace';
-import { createTabKey, restoredTerminalTab, type TerminalTab } from './terminalTabs';
+import { restoredTerminalTab, type TerminalTab } from './terminalTabs';
 
 export interface RestoredTerminals {
   tabs: TerminalTab[];
@@ -12,6 +12,8 @@ export interface TerminalTabsSnapshot {
 }
 
 const NOTHING_RESTORED: RestoredTerminals = { tabs: [], activeKey: null };
+
+let replaceMountedTabs: ((next: RestoredTerminals) => void) | null = null;
 
 let restored: RestoredTerminals = NOTHING_RESTORED;
 let snapshot: TerminalTabsSnapshot = { tabs: [], activeKey: null };
@@ -34,15 +36,25 @@ function sameSnapshot(left: TerminalTabsSnapshot, right: TerminalTabsSnapshot): 
 }
 
 export function restoreTerminalTabs(tabs: readonly WorkspaceTerminalTab[], activeKey: string | null): void {
-  let restoredActiveKey: string | null = null;
-  const restoredTabs = tabs.map((tab) => {
-    const key = createTabKey();
-    if (tab.key === activeKey) {
-      restoredActiveKey = key;
-    }
-    return restoredTerminalTab(key, tab.connectionId, tab.connectionName);
-  });
-  restored = { tabs: restoredTabs, activeKey: restoredActiveKey };
+  const restoredTabs = tabs.map((tab) => restoredTerminalTab(tab.key, tab.connectionId, tab.connectionName));
+  restored = { tabs: restoredTabs, activeKey: restoredTabs.some((tab) => tab.key === activeKey) ? activeKey : null };
+}
+
+export function registerTerminalReplacement(replace: (next: RestoredTerminals) => void): () => void {
+  replaceMountedTabs = replace;
+  return () => {
+    if (replaceMountedTabs === replace) replaceMountedTabs = null;
+  };
+}
+
+export function replaceTerminalTabs(tabs: readonly WorkspaceTerminalTab[], activeKey: string | null): void {
+  restoreTerminalTabs(tabs, activeKey);
+  const next = restored;
+  if (replaceMountedTabs !== null) {
+    replaceMountedTabs(next);
+    markRestoredTerminalsUsed();
+  }
+  publishTerminalTabs({ tabs, activeKey: next.activeKey ?? tabs[0]?.key ?? null });
 }
 
 export function getRestoredTerminals(): RestoredTerminals {

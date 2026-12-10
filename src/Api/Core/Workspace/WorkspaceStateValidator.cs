@@ -9,6 +9,13 @@ public static class WorkspaceStateValidator
             return new WorkspaceStateError("The workspace state is missing.");
         }
 
+        return ValidateLayoutState(state)
+            ?? WindowLayoutValidator.Validate(state.WindowLayout)
+            ?? WindowSnapshotCatalog.Validate(state);
+    }
+
+    internal static WorkspaceStateError? ValidateLayoutState(WorkspaceLayoutState state)
+    {
         if (state.SelectedConnectionId == Guid.Empty)
         {
             return new WorkspaceStateError("The selected server id is invalid.");

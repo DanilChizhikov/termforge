@@ -99,6 +99,22 @@ export function ListIcon({ size = 14 }: IconProps) {
   );
 }
 
+export function DetachIcon({ size = 14 }: IconProps) {
+  return (
+    <IconFrame size={size} strokeWidth={2}>
+      <path d="M13 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M13 3h8v8m0-8-9 9" />
+    </IconFrame>
+  );
+}
+
+export function DockIcon({ size = 14 }: IconProps) {
+  return (
+    <IconFrame size={size} strokeWidth={2}>
+      <path d="M13 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8m-7-6v7h7m-7 0 9-9" />
+    </IconFrame>
+  );
+}
+
 export function ChevronDownIcon({ size = 14 }: IconProps) {
   return (
     <IconFrame size={size} strokeWidth={2.4}>

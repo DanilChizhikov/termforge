@@ -4,9 +4,15 @@ import { CollapsibleRegion } from './CollapsibleRegion';
 import { TerminalWorkspace } from './TerminalWorkspace';
 import { DualFileBrowser } from './DualFileBrowser';
 import { TransferPanel } from './TransferPanel';
+import { ArrowUpIcon } from './icons/Icons';
+import { MovablePanel } from './workspace/MovablePanel';
+
+function defaultMainWorkspaceLayout() {
+  return { 'terminals': 55, 'files': 45 };
+}
 
 export function MainWorkspace() {
-  const mainLayout = usePersistentLayout('main-workspace');
+  const mainLayout = usePersistentLayout('main-workspace', defaultMainWorkspaceLayout);
   return (
     <div className="main-workspace">
       <Group orientation="vertical" id="main-workspace" className="group" {...mainLayout}>
@@ -20,7 +26,9 @@ export function MainWorkspace() {
           </section>
         </Panel>
       </Group>
-      <TransferPanel />
+      <MovablePanel id="transfers" title="Transfers" Icon={ArrowUpIcon}>
+        <TransferPanel />
+      </MovablePanel>
     </div>
   );
 }

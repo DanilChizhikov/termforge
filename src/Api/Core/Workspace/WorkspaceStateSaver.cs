@@ -18,7 +18,16 @@ public sealed class WorkspaceStateSaver(IWorkspaceStateStore store, WorkspaceCon
         }
 
         var filtered = await connectionFilter.ApplyAsync(snapshot!, cancellationToken);
-        var document = WorkspaceStateSerializer.Serialize(filtered.State);
+        var previousDocument = await store.LoadDocumentAsync(cancellationToken);
+        var previous = WorkspaceStateReader.ReadCurrent(previousDocument);
+        var state = WindowSnapshotCatalog.WithCatalog(filtered.State, previous, filtered.RestoredSnapshotId);
+        var catalogError = WindowSnapshotCatalog.Validate(state);
+        if (catalogError is not null)
+        {
+            return WorkspaceSaveResult.Rejected(catalogError);
+        }
+
+        var document = WorkspaceStateSerializer.Serialize(state);
         await store.SaveAsync(document, filtered.Drafts, cancellationToken);
         return WorkspaceSaveResult.Saved;
     }
